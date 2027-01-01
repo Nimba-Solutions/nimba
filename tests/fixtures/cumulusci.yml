@@ -1,0 +1,79 @@
+minimum_cumulusci_version: 3.74.0
+project:
+  name: Sample
+  source_format: sfdx
+  package:
+    name: Sample
+    namespace: smpl
+    api_version: 53.0
+  dependencies:
+    - github: https://github.com/example/base
+
+tasks:
+  say_namespace:
+    description: Print the namespace.
+    class_path: cumulusci.tasks.command.Command
+    options:
+      command: echo $project_config.project__package__namespace
+  assign_permission_sets:
+    options:
+      api_names: Sales
+  count_users:
+    class_path: cumulusci.tasks.salesforce.SOQLQuery
+    options:
+      query: SELECT Id FROM User
+  custom:
+    class_path: tasks.custom.Custom
+  deploy:
+    class_path: tasks.custom.Deploy
+
+flows:
+  greet:
+    description: Print twice, on one condition.
+    steps:
+      1:
+        task: say_namespace
+      1.5:
+        task: say_namespace
+        when: project_config.project__source_format != "sfdx"
+      2:
+        task: None
+      3:
+        task: say_namespace
+        ignore_failure: yes
+  reuse:
+    steps:
+      1:
+        task: count_users
+      2:
+        task: say_namespace
+        options:
+          command: ^^count_users.records
+  broken:
+    steps:
+      1:
+        task: say_namespace
+      2:
+        task: custom
+  outer:
+    steps:
+      1:
+        task: say_namespace
+      2:
+        flow: broken
+  odd_condition:
+    steps:
+      1:
+        task: say_namespace
+        when: org_config.is_person_accounts_enabled
+
+orgs:
+  scratch:
+    dev_plus:
+      config_file: orgs/dev.json
+
+plans:
+  install:
+    steps:
+      1:
+        flow: greet

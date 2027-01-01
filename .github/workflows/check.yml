@@ -1,0 +1,89 @@
+name: Check Nimba
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  actions:
+    name: Nimba Actions compatibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: Nimba-Solutions/nimba-actions
+          ref: 2f568a091db73e53ccfb87c72c1214ee8bf78131 # v0.19.1
+          path: .nimba-actions
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: ./.nimba-actions/setup
+        with:
+          version: 0.0.1
+          sha256: 05e941e0ec63594da071bb657c5f61c978fdb8c1c9b7041d95105eea0d2b33ce
+          sf-version: 2.162.7
+          runtime-token: ${{ github.token }}
+      - name: Test the released CLI
+        run: node .nimba-actions/tests/daemon.mjs 0.0.1
+      - run: npm ci && npm run build
+      - name: Test the candidate CLI
+        run: NIMBA_CLI="$PWD/dist/cli/index.js" node .nimba-actions/tests/daemon.mjs "$(node -p "require('./package.json').version")"
+
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        node: [22, 24, 26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - name: Install PostgreSQL 17 on Linux
+        if: runner.os == 'Linux'
+        run: |
+          if [ ! -x /usr/lib/postgresql/17/bin/initdb ]; then
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+            sudo apt-get install -y --no-install-recommends postgresql-17
+          fi
+      - name: Locate PostgreSQL for the Publisher tests
+        shell: pwsh
+        run: |
+          $root = if ($IsWindows) { "$env:ProgramFiles/PostgreSQL" } else { '/usr/lib/postgresql' }
+          $pg = Get-ChildItem $root -Directory |
+            Where-Object { $_.Name -match '^\d+$' -and [int]$_.Name -ge 17 } |
+            Sort-Object { [int]$_.Name } |
+            Select-Object -First 1
+          if (!$pg) { throw 'PostgreSQL 17 or later is required' }
+          "PG_BIN=$(Join-Path $pg.FullName bin)" >> $env:GITHUB_ENV
+      - run: npm ci
+      - run: npm run check
+      - run: npm run test:package
+      - name: Test the npm beta package
+        if: matrix.os == 'ubuntu-24.04' && matrix.node == 24
+        run: |
+          npm run pack:beta -- 0.0.0-beta.0
+          npm run test:package -- nimba-cli-0.0.0-beta.0.tgz
+      - name: Verify the self-hosted Publisher image
+        if: matrix.os == 'ubuntu-24.04' && matrix.node == 24
+        run: |
+          docker build -f hosted/Dockerfile -t nimba-publisher:check .
+          docker run --rm --network none nimba-publisher:check --help
+          docker run --rm --network none --entrypoint cat nimba-publisher:check /app/LICENSE | cmp LICENSE -

@@ -1,0 +1,9 @@
+name: org-inspector
+contributes:
+  tasks: tasks.yml
+  flows: flows.yml
+  ui: index.html
+daemon:
+  entrypoint: main.mjs
+  api: "^1.0.0"
+  permissions: [actions.register]

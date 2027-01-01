@@ -1,0 +1,4 @@
+inspector_help:
+  class_path: nimba.LogLine
+  options:
+    line: "Run nimba action run org_summary --org <alias> to see the org type and namespace."

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.sf/
+.sfdx/
+.nimba/
+.env*
+*.log
+*.tsbuildinfo
+nimba-cli-*.tgz

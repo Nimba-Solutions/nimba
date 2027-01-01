@@ -1,0 +1,10 @@
+*
+!LICENSE
+!scripts/install.mjs
+!scripts/install.d.mts
+!package.json
+!package-lock.json
+!.npmrc
+!tsconfig*.json
+!src
+!hosted

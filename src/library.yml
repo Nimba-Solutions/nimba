@@ -1,0 +1,424 @@
+# The tasks and flows every project starts with. A project's nimba.yml can change any of them.
+tasks:
+  activate_flow: { class_path: nimba.ActivateFlow, group: Metadata, options: { status: true } }
+  add_fields_to_field_set:
+    class_path: nimba.AddFieldsToFieldSet
+    group: Metadata
+    options: &edit { namespace_inject: '${project.package.namespace}', api_version: '${project.package.api_version}' }
+  add_page_layout_fields: { class_path: nimba.AddFieldsToPageLayout, group: Metadata, options: *edit }
+  add_page_layout_related_lists: { class_path: nimba.AddRelatedLists, group: Metadata, options: *edit }
+  add_permission_set_perms: { class_path: nimba.AddPermissionSetPermissions, group: Metadata, options: *edit }
+  add_picklist_entries: { class_path: nimba.AddPicklistEntries, group: Metadata, options: *edit }
+  add_profile_ip_ranges: { class_path: nimba.AddIPRanges, group: Metadata, options: *edit }
+  add_record_action_list_item: { class_path: nimba.AddRecordPlatformActionListItem, group: Metadata, options: *edit }
+  add_remote_site_settings: { class_path: nimba.AddRemoteSiteSettings, group: Metadata, options: { api_version: '${project.package.api_version}' } }
+  add_standard_value_set_entries: { class_path: nimba.AddValueSetEntries, group: Metadata, options: *edit }
+  assign_compact_layout:
+    class_path: nimba.UpdateMetadataFirstChildText
+    group: Metadata
+    description: Make the compact layout named in value the default one of custom objects.
+    options: { <<: *edit, metadata_type: CustomObject, tag: compactLayoutAssignment }
+  assign_permission_set_groups: { class_path: nimba.AssignPermissionSetGroups, group: Users }
+  assign_permission_set_licenses: { class_path: nimba.AssignPermissionSetLicenses, group: Users }
+  assign_permission_sets: { class_path: nimba.AssignPermissionSets, group: Users }
+  batch_apex_wait: { class_path: nimba.BatchApexWait, group: Apex }
+  capture_sample_data: { class_path: nimba.CaptureSampleData, group: Data }
+  check_advanced_currency_management: { class_path: nimba.CheckSObjectPermissions, group: Checks, options: { permissions: { DatedConversionRate: { createable: true } } } }
+  check_chatter_enabled: { class_path: nimba.CheckSettingsValue, group: Checks, options: { settings_type: ChatterSettings, settings_field: IsChatterEnabled, value: true } }
+  check_components: { class_path: nimba.CheckComponents, group: Checks }
+  check_dataset_load: { class_path: nimba.CheckDatasetLoad, group: Checks, options: { namespace_inject: '${project.package.namespace}' } }
+  check_enhanced_notes_enabled: { class_path: nimba.CheckSettingsValue, group: Checks, options: { settings_type: EnhancedNotesSettings, settings_field: IsEnhancedNotesEnabled, value: true } }
+  check_my_domain_active: { class_path: nimba.CheckMyDomainActive, group: Checks }
+  check_org_settings_value: { class_path: nimba.CheckSettingsValue, group: Checks }
+  check_org_wide_defaults: { class_path: nimba.CheckOrgWideDefaults, group: Checks }
+  check_sobject_permissions: { class_path: nimba.CheckSObjectPermissions, group: Checks }
+  check_sobjects_available: { class_path: nimba.CheckSObjectsAvailable, group: Checks }
+  command: { class_path: nimba.Shell, group: Utilities }
+  create_blank_profile: { class_path: nimba.CreateBlankProfile, group: Metadata, options: { license: Salesforce } }
+  create_bulk_data_permission_set:
+    class_path: nimba.CreatePermissionSet
+    group: Data
+    description: Create a permission set that allows hard deletes and setting audit fields, and assign it to the running user. The org must allow setting audit fields.
+    options: { api_name: CumulusCI_Bulk_Data, label: CumulusCI Bulk Data, user_permissions: [PermissionsBulkApiHardDelete, PermissionsCreateAuditFields] }
+  composite_request: { class_path: nimba.CompositeApi, group: Data, options: { namespace_inject: '${project.package.namespace}' } }
+  connected_app: { class_path: nimba.CreateConnectedApp, group: Setup, options: { connect: true } }
+  create_community: { class_path: nimba.CreateCommunity, group: Sites }
+  create_managed_src: { class_path: nimba.CreateManagedSrc, group: Metadata, options: { path: src, revert_path: src.orig } }
+  create_network_member_groups: { class_path: nimba.CreateNetworkMemberGroups, group: Sites }
+  create_package: { class_path: nimba.CreatePackage, group: Packages, options: { package: '${project.package.name}', api_version: '${project.package.api_version}' } }
+  create_package_version:
+    class_path: nimba.CreatePackageVersion
+    group: Packages
+    options:
+      package_name: ${project.package.name}
+      package_type: ${project.package.type}
+      org_definition: ${project.package.org_definition}
+      namespace: ${project.package.namespace}
+      unpackaged_directory: ${project.unpackaged_directory}
+      post_install_script: ${project.package.install_class}
+      uninstall_script: ${project.package.uninstall_class}
+      path: ${project.package.directory}
+      dependencies: ${project.dependencies}
+      dependency_resolutions: ${project.dependency_resolutions}
+      dependency_pins: ${project.dependency_pins}
+      prefix_feature: ${project.git.prefix_feature}
+      prefix_release: ${project.git.prefix_release}
+  create_unmanaged_ee_src: { class_path: nimba.CreateUnmanagedEESrc, group: Metadata, options: { path: src, revert_path: src.orig } }
+  create_permission_set: { class_path: nimba.CreatePermissionSet, group: Metadata }
+  custom_settings_value_wait: { class_path: nimba.CustomSettingValueWait, group: Data, options: { namespace_inject: '${project.package.namespace}' } }
+  deactivate_flow: { class_path: nimba.ActivateFlow, group: Metadata, description: Deactivate flows., options: { status: false } }
+  delete_data: { class_path: nimba.DeleteData, group: Data }
+  deploy: { class_path: nimba.Deploy, group: Metadata, options: { path: '${project.package.directory}', namespace_inject: '${project.package.namespace}' } }
+  deploy_marketing_cloud_package: { class_path: nimba.DeployMarketingCloudPackage, group: Marketing Cloud }
+  deploy_omni_studio_site_settings: { class_path: nimba.DeployOmniStudioSiteSettings, group: OmniStudio, options: { api_version: '${project.package.api_version}' } }
+  deploy_post: { class_path: nimba.DeployBundles, group: Metadata, options: { path: '${project.unpackaged_directory}/post', namespace_inject: '${project.package.namespace}' } }
+  deploy_pre: { class_path: nimba.DeployBundles, group: Metadata, options: { path: '${project.unpackaged_directory}/pre', namespace_inject: '${project.package.namespace}' } }
+  deploy_qa_config: { class_path: nimba.Deploy, group: Metadata, options: { path: '${project.unpackaged_directory}/config/qa', namespace_inject: '${project.package.namespace}' } }
+  describe_metadatatypes: { class_path: nimba.DescribeMetadataTypes, group: Metadata, options: { api_version: '${project.package.api_version}' } }
+  disable_tdtm_trigger_handlers: { class_path: nimba.SetTDTMHandlerStatus, group: NPSP and EDA, options: { active: false } }
+  dx: { class_path: nimba.OrgSalesforceCli, group: Utilities }
+  dx_convert_from: { class_path: nimba.ConvertFromSourceFormat, group: Metadata, options: { src_dir: src } }
+  dx_convert_to: { class_path: nimba.ConvertToSourceFormat, group: Metadata }
+  enable_einstein_prediction: { class_path: nimba.EnablePrediction, group: Metadata, options: { namespace_inject: '${project.package.namespace}' } }
+  ensure_record_types: { class_path: nimba.EnsureRecordTypes, group: Metadata, options: { record_type_label: Default, record_type_developer_name: Default } }
+  execute_anon: { class_path: nimba.RunApex, group: Apex, options: { namespace_inject: '${project.package.namespace}' } }
+  extract_dataset: { class_path: nimba.ExtractDataset, group: Data, options: { namespace_inject: '${project.package.namespace}' } }
+  find_replace: { class_path: nimba.FindReplace, group: Utilities }
+  gather_release_notes: { class_path: nimba.GatherReleaseNotes, group: GitHub }
+  generate_and_load_from_yaml: { class_path: nimba.GenerateAndLoadFromYaml, group: Data, options: { namespace_inject: '${project.package.namespace}' } }
+  generate_data_dictionary:
+    class_path: nimba.GenerateDataDictionary
+    group: GitHub
+    options:
+      project_name: ${project.name}
+      package: ${project.package}
+      dependencies: ${project.dependencies}
+      prefix_release: ${project.git.prefix_release}
+  generate_dataset_mapping: { class_path: nimba.GenerateDatasetMapping, group: Data, options: { namespace_prefix: '${project.package.namespace}' } }
+  get_assignable_licenses: { class_path: nimba.GetAssignableLicenses, group: Checks }
+  get_assignable_permission_sets: { class_path: nimba.GetAssignablePermissionSets, group: Checks }
+  get_assigned_permission_set_licenses: { class_path: nimba.GetAssignedPermissionSetLicenses, group: Checks }
+  get_assigned_permission_sets: { class_path: nimba.GetAssignedPermissionSets, group: Checks }
+  get_available_licenses: { class_path: nimba.GetAvailableLicenses, group: Checks }
+  get_available_permission_set_licenses: { class_path: nimba.GetAvailablePermissionSetLicenses, group: Checks }
+  get_available_permission_sets: { class_path: nimba.GetAvailablePermissionSets, group: Checks }
+  get_existing_record_types: { class_path: nimba.GetRecordTypes, group: Checks }
+  get_existing_sites: { class_path: nimba.ListCommunities, group: Checks }
+  get_installed_packages: { class_path: nimba.GetInstalledPackages, group: Checks }
+  github_automerge_feature:
+    class_path: nimba.MergeBranch
+    group: GitHub
+    description: Merge the checked out commit into the child branches of the checked out branch.
+    options: { source_branch: HEAD, branch_prefix: '${project.git.prefix_feature}' }
+  github_automerge_main:
+    class_path: nimba.MergeBranch
+    group: GitHub
+    description: Merge the checked out commit of the default branch into the feature branches.
+    options: { source_branch: '${project.git.default_branch}', branch_prefix: '${project.git.prefix_feature}' }
+  github_clone_tag: { class_path: nimba.CloneTag, group: GitHub }
+  github_copy_subtree:
+    class_path: nimba.CopySubtree
+    group: GitHub
+    options: { prefix_beta: '${project.git.prefix_beta}', prefix_release: '${project.git.prefix_release}' }
+  github_package_data: { class_path: nimba.PackageDataFromCommitStatus, group: GitHub }
+  github_parent_pr_notes:
+    class_path: nimba.ParentPullRequestNotes
+    group: GitHub
+    options: { prefix_feature: '${project.git.prefix_feature}', parsers: '${project.git.release_notes.parsers}' }
+  github_pull_requests: { class_path: nimba.PullRequests, group: GitHub }
+  github_release:
+    class_path: nimba.CreateRelease
+    group: GitHub
+    options:
+      prefix_beta: ${project.git.prefix_beta}
+      dependencies: ${project.dependencies}
+      dependency_resolutions: ${project.dependency_resolutions}
+      dependency_pins: ${project.dependency_pins}
+      prefix_feature: ${project.git.prefix_feature}
+  github_release_notes:
+    class_path: nimba.ReleaseNotes
+    group: GitHub
+    options:
+      default_branch: ${project.git.default_branch}
+      prefix_beta: ${project.git.prefix_beta}
+      prefix_release: ${project.git.prefix_release}
+      parsers: ${project.git.release_notes.parsers}
+  github_release_report:
+    class_path: nimba.ReleaseReport
+    group: GitHub
+    options: { push_prefix_sandbox: '${project.git.push_prefix_sandbox}', push_prefix_production: '${project.git.push_prefix_production}' }
+  insert_record: { class_path: nimba.InsertRecord, group: Data }
+  install_managed: { class_path: nimba.InstallPackage, group: Packages, options: { version: latest, namespace: '${project.package.namespace}' } }
+  install_managed_beta:
+    class_path: nimba.InstallPackage
+    group: Packages
+    options: { version: latest_beta, namespace: '${project.package.namespace}' }
+  list_communities: { class_path: nimba.ListCommunities, group: Sites }
+  list_community_templates: { class_path: nimba.ListCommunityTemplates, group: Sites }
+  list_files: { class_path: nimba.ListFiles, group: Data }
+  load_custom_settings: { class_path: nimba.LoadCustomSettings, group: Data }
+  list_changes: { class_path: nimba.ListChanges, group: Metadata, options: { ignore: '${project.source.ignore}' } }
+  list_metadata_types: { class_path: nimba.ListMetadataTypes, group: Metadata }
+  list_nonsource_trackable_components: { class_path: nimba.ListUntrackedComponents, group: Metadata, options: { api_version: '${project.package.api_version}' } }
+  list_nonsource_trackable_metadatatypes: { class_path: nimba.ListUntrackedTypes, group: Metadata, options: { api_version: '${project.package.api_version}' } }
+  load_dataset: { class_path: nimba.LoadDataset, group: Data, options: { namespace_inject: '${project.package.namespace}' } }
+  load_sample_data: { class_path: nimba.LoadSampleData, group: Data, options: { namespace_inject: '${project.package.namespace}' } }
+  log: { class_path: nimba.LogLine, group: Utilities }
+  meta_xml_apiversion: { class_path: nimba.UpdateMetaXmlApiVersion, group: Metadata, options: { dir: '${project.package.directory}' } }
+  meta_xml_dependencies:
+    class_path: nimba.UpdateMetaXmlDependencies
+    group: Metadata
+    options:
+      dir: ${project.package.directory}
+      dependencies: ${project.dependencies}
+      dependency_resolutions: ${project.dependency_resolutions}
+      dependency_pins: ${project.dependency_pins}
+      prefix_feature: ${project.git.prefix_feature}
+  org_settings: { class_path: nimba.DeployOrgSettings, group: Metadata }
+  marketing_cloud_create_subscriber_attribute: { class_path: nimba.CreateSubscriberAttribute, group: Marketing Cloud }
+  marketing_cloud_create_user: { class_path: nimba.CreateMarketingCloudUser, group: Marketing Cloud }
+  marketing_cloud_get_user_info: { class_path: nimba.MarketingCloudUserInfo, group: Marketing Cloud }
+  marketing_cloud_update_user_role: { class_path: nimba.UpdateMarketingCloudUserRole, group: Marketing Cloud }
+  promote_package_version: { class_path: nimba.PromotePackageVersion, group: Packages, options: { prefix_beta: '${project.git.prefix_beta}' } }
+  publish_community: { class_path: nimba.PublishCommunity, group: Sites }
+  push_all:
+    class_path: nimba.PushToSubscribers
+    group: Push Upgrades
+    description: Schedule the upgrade of a managed package in every org that has an older version.
+    options: &push { namespace: '${project.package.namespace}', metadata_package_id: '${project.package.metadata_package_id}' }
+  push_failure_report:
+    class_path: nimba.ReportPushFailures
+    group: Push Upgrades
+    options: { ignore_errors: [Salesforce Subscription Expired, Package Uninstalled] }
+  push_list: { class_path: nimba.PushToOrgs, group: Push Upgrades, options: *push }
+  push_qa: { class_path: nimba.PushToOrgs, group: Push Upgrades, options: { <<: *push, orgs: push/orgs_qa.txt } }
+  push_sandbox:
+    class_path: nimba.PushToSubscribers
+    group: Push Upgrades
+    description: Schedule the upgrade of a managed package in every sandbox that has an older version.
+    options: { <<: *push, subscriber_where: OrgType = 'Sandbox' }
+  push_trial: { class_path: nimba.PushToOrgs, group: Push Upgrades, options: { <<: *push, orgs: push/orgs_trial.txt } }
+  query: { class_path: nimba.Query, group: Data }
+  remove_metadata_xml_elements: { class_path: nimba.RemoveElementsXPath, group: Metadata }
+  restore_tdtm_trigger_handlers: { class_path: nimba.SetTDTMHandlerStatus, group: NPSP and EDA, options: { restore: true } }
+  retrieve_changes: { class_path: nimba.RetrieveChanges, group: Metadata, options: { api_version: '${project.package.api_version}', ignore: '${project.source.ignore}' } }
+  retrieve_nonsource_trackable:
+    class_path: nimba.RetrieveUntrackedComponents
+    group: Metadata
+    options: { api_version: '${project.package.api_version}', ignore: '${project.source.ignore}' }
+  retrieve_packaged:
+    class_path: nimba.RetrievePackaged
+    group: Metadata
+    options: { path: packaged, package: '${project.package.name}', api_version: '${project.package.api_version}' }
+  retrieve_profile: { class_path: nimba.RetrieveProfile, group: Metadata }
+  retrieve_files: { class_path: nimba.RetrieveFiles, group: Data }
+  retrieve_tasks: { class_path: nimba.RetrieveTasks, group: Utilities }
+  retrieve_qa_config:
+    class_path: nimba.RetrieveChanges
+    group: Metadata
+    options: { path: '${project.unpackaged_directory}/config/qa', namespace_tokenize: '${project.package.namespace}', api_version: '${project.package.api_version}', ignore: '${project.source.ignore}' }
+  retrieve_src:
+    class_path: nimba.RetrievePackaged
+    group: Metadata
+    options: { path: src, package: '${project.package.name}', api_version: '${project.package.api_version}' }
+  retrieve_unpackaged: { class_path: nimba.RetrieveUnpackaged, group: Metadata }
+  revert_managed_src: { class_path: nimba.RevertManagedSrc, group: Metadata, options: { path: src, revert_path: src.orig } }
+  revert_unmanaged_ee_src: { class_path: nimba.RevertUnmanagedEESrc, group: Metadata, options: { path: src, revert_path: src.orig } }
+  robot: { class_path: nimba.Robot, group: Robot Framework, options: { suites: tests } }
+  robot_libdoc: { class_path: nimba.RobotLibDoc, group: Robot Framework, options: { output: Keywords.html, title: '${project.package.name}' } }
+  robot_testdoc: { class_path: nimba.RobotTestDoc, group: Robot Framework, options: { path: tests, output: tests/test_suites.html } }
+  run_tests:
+    class_path: nimba.RunTests
+    group: Apex
+    options:
+      namespace: ${project.package.namespace}
+      test_name_match: ${project.test.name_match}
+      test_name_exclude: ${project.test.name_exclude}
+      test_suite_names: ${project.test.suite.names}
+  set_duplicate_rule_status: { class_path: nimba.SetDuplicateRuleStatus, group: Metadata, options: *edit }
+  set_field_help_text: { class_path: nimba.SetFieldHelpText, group: Metadata, options: *edit }
+  set_object_settings: { class_path: nimba.SetObjectSettings, group: Metadata, options: *edit }
+  set_organization_wide_defaults: { class_path: nimba.SetOrgWideDefaults, group: Metadata, options: *edit }
+  snapshot_changes: { class_path: nimba.SnapshotChanges, group: Metadata }
+  snowfakery: { class_path: nimba.Snowfakery, group: Data, options: { recipe: datasets/recipe.yml, namespace_inject: '${project.package.namespace}' } }
+  strip_unwanted_components: { class_path: nimba.RemoveUnwantedComponents, group: Metadata, options: { path: src, package_xml: src/package.xml } }
+  uninstall_managed: { class_path: nimba.UninstallPackage, group: Packages, options: { namespace: '${project.package.namespace}' } }
+  uninstall_post: { class_path: nimba.UninstallBundles, group: Metadata, options: { path: '${project.unpackaged_directory}/post', namespace: '${project.package.namespace}' } }
+  uninstall_packaged: { class_path: nimba.UninstallPackaged, group: Metadata, options: { package: '${project.package.name}' } }
+  uninstall_packaged_incremental: { class_path: nimba.UninstallPackagedIncremental, group: Metadata, options: { path: '${project.package.directory}', package: '${project.package.name}' } }
+  uninstall_pre: { class_path: nimba.UninstallBundles, group: Metadata, options: { path: '${project.unpackaged_directory}/pre', namespace: '${project.package.namespace}' } }
+  uninstall_src: { class_path: nimba.UninstallSource, group: Metadata, options: { path: '${project.package.directory}' } }
+  unschedule_apex:
+    class_path: nimba.RunApex
+    group: Apex
+    description: Stop every scheduled Apex job in the org.
+    options: { apex: 'for (CronTrigger t : [SELECT Id FROM CronTrigger]) { System.abortJob(t.Id); }' }
+  update_admin_profile: { class_path: nimba.ProfileGrantAllAccess, group: Metadata, options: *edit }
+  update_data: { class_path: nimba.UpdateData, group: Data, options: { namespace_inject: '${project.package.namespace}' } }
+  update_dependencies:
+    class_path: nimba.UpdateDependencies
+    group: Packages
+    options:
+      dependencies: ${project.dependencies}
+      dependency_resolutions: ${project.dependency_resolutions}
+      dependency_pins: ${project.dependency_pins}
+      prefix_feature: ${project.git.prefix_feature}
+  upload_beta:
+    class_path: nimba.UploadPackage
+    group: Packages
+    description: Upload a beta version of the first-generation package in the packaging org.
+    options: &upload
+      namespace: ${project.package.namespace}
+      dependencies: ${project.dependencies}
+      dependency_resolutions: ${project.dependency_resolutions}
+      dependency_pins: ${project.dependency_pins}
+      prefix_feature: ${project.git.prefix_feature}
+  upload_files: { class_path: nimba.UploadFiles, group: Data }
+  upload_production:
+    class_path: nimba.UploadPackage
+    group: Packages
+    description: Upload a production version of the first-generation package in the packaging org.
+    options: { <<: *upload, name: Release, production: true }
+  update_metadata_first_child_text: { class_path: nimba.UpdateMetadataFirstChildText, group: Metadata, options: *edit }
+  upload_user_profile_photo: { class_path: nimba.UploadProfilePhoto, group: Users }
+  update_package_xml: { class_path: nimba.UpdatePackageXml, group: Metadata, options: { path: src, package: '${project.package}' } }
+  util_sleep: { class_path: nimba.Sleep, group: Utilities }
+  vlocity_pack_deploy: { class_path: nimba.VlocityPackDeploy, group: OmniStudio }
+  vlocity_pack_export: { class_path: nimba.VlocityPackExport, group: OmniStudio }
+flows:
+  ci_validate_source:
+    description: Deploy dependencies and source into a scratch org and run Apex tests.
+    steps:
+      1: { flow: dependencies, options: { update_dependencies: { resolution_strategy: preproduction } } }
+      2: { flow: deploy_unmanaged }
+      3: { flow: config_apextest }
+      4: { task: run_tests }
+  ci_build_unlocked_feature:
+    description: Build a separate unlocked test package without promoting it.
+    steps:
+      1:
+        task: create_package_version
+        options:
+          package_type: Unlocked
+          package_name: ${project.package.name} Unlocked Feature Test
+          org_dependent: true
+          version_type: minor
+          force_upload: true
+          skip_validation: false
+          post_install_script: null
+          uninstall_script: null
+  ci_build_unlocked:
+    description: Build a validated unlocked beta without publishing or promoting it.
+    steps:
+      1:
+        task: create_package_version
+        options:
+          package_type: Unlocked
+          version_type: minor
+          force_upload: true
+          skip_validation: false
+  ci_test_package:
+    description: Install the exact package and dependencies selected by the build and run Apex tests.
+    steps:
+      1: { task: update_dependencies, options: { dependencies: [] } }
+      2: { task: deploy_pre }
+      3: { task: install_managed, options: { version: '' } }
+      4: { flow: config_apextest }
+      5: { task: run_tests }
+  ci_promote_unlocked:
+    description: Promote the specified unlocked package version without promoting its dependencies.
+    steps:
+      1: { task: promote_package_version, options: { version_id: '', promote_dependencies: false } }
+  build_feature_test_package:
+    description: Build a managed version to test, without validation. The org is the Dev Hub
+    steps:
+      1:
+        task: create_package_version
+        options:
+          package_type: Managed
+          package_name: ${project.package.name} Managed Feature Test
+          version_base: latest_github_release
+          version_type: minor
+          skip_validation: true
+          resolution_strategy: commit_status
+  build_unlocked_test_package:
+    description: Build an org-dependent unlocked version to test, and promote it. The org is the Dev Hub
+    steps:
+      1:
+        task: create_package_version
+        options:
+          package_type: Unlocked
+          package_name: ${project.package.name} Unlocked Feature Test
+          version_type: minor
+          resolution_strategy: unlocked
+          org_dependent: true
+          force_upload: true
+          post_install_script: null
+          uninstall_script: null
+      2: { task: promote_package_version, options: { version_id: '${steps.1.subscriber_package_version_id}' } }
+  ci_feature: &ci_feature
+    description: Deploy the project's source to a test org, run its Apex tests, and pass the commit on to the child branches
+    steps:
+      1: { task: github_parent_pr_notes }
+      2: { flow: dependencies, options: { update_dependencies: { resolution_strategy: preproduction } } }
+      3: { flow: deploy_unmanaged }
+      4: { flow: config_apextest }
+      5: { task: run_tests }
+      6:
+        task: github_automerge_feature
+        when: project_config.repo_branch and project_config.repo_branch.startswith(project_config.project__git__prefix_feature)
+  ci_feature_beta_deps: *ci_feature
+  deploy_unmanaged:
+    description: Deploy the project's source, and delete what it no longer has from an org that is kept
+    steps:
+      1: { task: unschedule_apex }
+      2: { task: deploy, when: org_config.scratch }
+      3: { task: deploy, options: { package: { name: '${project.package.name}' } }, when: not org_config.scratch }
+      4: { task: uninstall_packaged_incremental, when: not org_config.scratch }
+      5: { task: snapshot_changes }
+  deploy_unmanaged_ee:
+    description: Deploy the project's source to an Enterprise Edition org, without the settings that edition refuses
+    steps:
+      1: { task: unschedule_apex }
+      2:
+        task: deploy
+        options:
+          namespace_inject: '${project.package.namespace}'
+          package: { name: '${project.package.name}' }
+          transforms:
+            - transform: remove_elements
+              options: { paths: [objects], xpath: "//ns:availableFields|//ns:visibility[.='Protected']" }
+      3: { task: uninstall_packaged_incremental, options: { purge_on_delete: false } }
+  deploy_packaging:
+    description: Deploy the project's source to the org that builds its managed package
+    steps:
+      1: { task: unschedule_apex }
+      2:
+        task: deploy
+        options:
+          namespace_inject: '${project.package.namespace}'
+          package: '${project.package}'
+          transforms:
+            - transform: find_replace
+              options: { patterns: [{ find: //cumulusci-managed, replace: '', paths: [classes, triggers] }] }
+      3: { task: uninstall_packaged_incremental }
+  unmanaged_ee:
+    description: Deploy the project's dependencies and source to an Enterprise Edition org
+    steps:
+      1: { flow: dependencies }
+      2: { flow: deploy_unmanaged_ee }
+  # These two run the steps of the dependencies flow themselves, because a nested flow cannot read the result of step 1.
+  install_2gp_commit:
+    description: Install the managed test package that a build made from the checked out commit
+    steps:
+      1: { task: github_package_data, options: { context: '${project.git.2gp_context}' } }
+      2: { task: update_dependencies, options: { resolution_strategy: commit_status, dependencies: '${steps.1.dependencies}' } }
+      3: { task: deploy_pre }
+      4: { task: install_managed, options: { version: '${steps.1.version_id}' } }
+  install_unlocked_commit:
+    description: Install the unlocked test package that a build made from the checked out commit
+    steps:
+      1: { task: github_package_data, options: { context: '${project.git.unlocked_context}' } }
+      2: { task: update_dependencies, options: { resolution_strategy: unlocked, dependencies: '${steps.1.dependencies}' } }
+      3: { task: deploy_pre }
+      4: { task: install_managed, options: { version: '${steps.1.version_id}' } }

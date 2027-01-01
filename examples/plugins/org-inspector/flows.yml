@@ -1,0 +1,4 @@
+inspector_intro:
+  steps:
+    1:
+      task: inspector_help

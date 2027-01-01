@@ -1,0 +1,67 @@
+{
+  "name": "nimba",
+  "license": "MIT",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Salesforce automation from tasks and flows in nimba.yml.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "nimba": "./dist/cli/index.js",
+    "nimba-publisher": "./dist/server/hosted/index.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "LICENSE",
+    "dist",
+    "scripts/install.mjs"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && cpy src/library.yml src/standard-flows.yml dist --flat && npm run build:hosted",
+    "build:hosted": "tsc -p tsconfig.hosted.json && cpy hosted/schema.sql dist/server/hosted --flat && cpy \"hosted/assets/*\" dist/server/hosted/assets --flat",
+    "preview": "npm run build && node -e \"require('node:fs').mkdirSync('.nimba/preview', { recursive: true })\" && npm pack --silent --pack-destination .nimba/preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run build && npm test",
+    "test:package": "node tests/installed-package.mjs",
+    "pack:beta": "node scripts/pack-beta.mjs"
+  },
+  "optionalDependencies": {
+    "@earendil-works/pi-durable": "1.5.2",
+    "@earendil-works/pi-telemetry": "1.5.2"
+  },
+  "dependencies": {
+    "@db-lyon/flowkit": "^0.37.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@salesforce/core": "^9.8.0",
+    "@salesforce/kit": "^4.0.12",
+    "@salesforce/source-deploy-retrieve": "^13.16.3",
+    "@salesforce/source-tracking": "^8.1.17",
+    "@xmldom/xmldom": "^0.9.12",
+    "commander": "^14.0.3",
+    "fast-xml-parser": "^5.12.1",
+    "js-yaml": "^4.3.3",
+    "jszip": "^3.10.2",
+    "pg": "^8.23.1",
+    "proper-lockfile": "^4.1.2",
+    "xpath": "^0.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@jsforce/jsforce-node": "^3.13.4",
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "@types/proper-lockfile": "^4.1.4",
+    "cpy-cli": "^7.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

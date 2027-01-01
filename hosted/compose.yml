@@ -1,0 +1,68 @@
+# Nimba Publisher on one machine. docs/running-publisher.md says which values to set.
+name: nimba-publisher
+
+x-app: &app
+  build:
+    context: ..
+    dockerfile: hosted/Dockerfile
+  image: nimba-publisher
+  restart: unless-stopped
+  volumes: [releases:/releases]
+x-settings: &settings
+  DATABASE_URL: postgres://nimba:${POSTGRES_PASSWORD:?}@db:5432/nimba
+  PUBLIC_URL: ${PUBLIC_URL:?}
+  SALESFORCE_CLIENT_ID: ${SALESFORCE_CLIENT_ID:?}
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nimba
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: pg_isready -U nimba
+      interval: 5s
+      retries: 20
+
+  migrate:
+    <<: *app
+    command: migrate
+    restart: "no"
+    environment: *settings
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    <<: *app
+    command: web
+    # The commands read the operator's releases, pictures and texts here, and add-release copies a release to /releases.
+    volumes: [releases:/releases, "${FILES_DIR:?}:/files:ro"]
+    working_dir: /files
+    environment:
+      <<: *settings
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
+    ports: ["127.0.0.1:${PORT:-3000}:3000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(answer => process.exit(answer.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+
+  # Only the worker gets the client secret and the key that opens saved tokens.
+  worker:
+    <<: *app
+    command: worker
+    environment:
+      <<: *settings
+      SALESFORCE_CLIENT_SECRET: ${SALESFORCE_CLIENT_SECRET:?}
+      TOKEN_KEY: ${TOKEN_KEY:?}
+    # A step in progress finishes before the worker stops.
+    stop_grace_period: 10m
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  database:
+  releases:
