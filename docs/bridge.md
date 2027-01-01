@@ -18,14 +18,14 @@ Before adding a renewal date to a contract, check whether another team already t
 
 ### Connect a test org
 
-1. Connect the org in Salesforce CLI using its HTTPS My Domain URL. The examples use the alias `dev`. Check that the org has Data 360 and Salesforce Catalog, and the user has API Enabled. Production requires usage-based billing.
+1. Connect the org in Salesforce CLI using its HTTPS My Domain URL. The examples use the alias `grounding-test`. Choose an alias that differs from your project’s scratch org names. Check that the org has Data 360 and Salesforce Catalog, and the user has API Enabled. Production requires usage-based billing.
 2. Register the agent in the Headless Toolkit App and activate Metadata Grounding. Salesforce requires registration even if you already have an external client app.
 3. Follow [Salesforce’s OAuth instructions](https://developer.salesforce.com/docs/platform/hosted-mcp-servers/guide/postman.html) for the same org and user. Include `mcp_api` for hosted tools and `openid profile` so Nimba can verify the login.
 4. Run `nimba action config --oauth`. At the printed path, create a private JSON file containing only `{"access_token":"YOUR_ACCESS_TOKEN"}`. On macOS and Linux use mode `0600`. On Windows restrict file access to your account. Replace the token when it expires.
 
 ### Review and enable tools
 
-Run `nimba action discover --org dev`. Nimba verifies the login and lists supported tools from Salesforce’s gateway. Discovery leaves the settings file unchanged.
+Run `nimba action discover --org grounding-test`. Nimba verifies the login and lists supported tools from Salesforce’s gateway. Discovery leaves the settings file unchanged.
 
 Review the tool descriptions and schemas in `contracts`. Copy the `metadataGrounding` property into the top level of the file printed by `nimba action config`. Keep any existing `actions` array. In `metadataGrounding.tools`, delete entries you don’t want to enable. Each remaining value identifies the exact tool definition you reviewed.
 
@@ -37,8 +37,8 @@ Review the tool descriptions and schemas in `contracts`. Copy the `metadataGroun
 
 ```sh
 nimba action list
-nimba action run hosted_describe_metadata --org dev
-nimba action run hosted_search_metadata --org dev --input '{"query":"contract renewal date","metadataType":"CustomField"}'
+nimba action run hosted_describe_metadata --org grounding-test
+nimba action run hosted_search_metadata --org grounding-test --input '{"query":"contract renewal date","metadataType":"CustomField"}'
 ```
 
 Compare the matching fields and their parent objects. To inspect a match, pass its full identifier in the `metadataIdentifiers` array to `hosted_query_metadata`. An agent in owner mode can use `list_actions` and `run_action` for the same reads.

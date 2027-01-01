@@ -23,7 +23,7 @@ Choose **Plan** to inspect flows and run history or **Owner** to let your coding
 
 ## Connect an org
 
-Nimba uses Salesforce CLI authorizations without storing its own org tokens. Browser login requires `sf`.
+Nimba uses Salesforce CLI authorizations for org connections. Browser login requires `sf`. [Metadata Grounding](docs/bridge.md#find-existing-metadata) requires a separate OAuth token file.
 
 ```bash
 nimba org connect customer                     # log in to a production org in the browser
