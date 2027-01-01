@@ -80,7 +80,8 @@ it('upgrades by namespace and number', async () => {
 
 it.each([{ version: id }, { version: '1.10', namespace: 'npsp' }])('tries again while the version is not available, and stops at a real failure: %o', async options => {
   const { run, writes } = await org(['This package is not yet available', 'Missing feature: Chatter', 'ok'])
-  expect((await run(options)).error).toMatchObject({ code: 'PACKAGE_INSTALL_FAILED', message: 'Missing feature: Chatter' })
+  expect((await run(options)).error).toMatchObject({ code: 'PACKAGE_INSTALL_FAILED',
+    message: 'Salesforce rejected the package installation.\nMissing feature: Chatter' })
   expect(writes()).toHaveLength(2)
 })
 

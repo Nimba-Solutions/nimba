@@ -6,4 +6,5 @@ dist/
 .env*
 *.log
 *.tsbuildinfo
-nimba-cli-*.tgz
+nimba-*.tgz
+node-compile-cache/

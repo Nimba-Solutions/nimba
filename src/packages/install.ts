@@ -6,6 +6,7 @@ import type { Org } from '../salesforce/org.js'
 import { poll } from '../salesforce/poll.js'
 import { beginJob } from '../salesforce/jobs.js'
 import { quote } from '../salesforce/soql.js'
+import { checkAvailability, InstallFailure, refusal } from './install-status.js'
 import { installedPackages, parseVersion, satisfies } from './versions.js'
 
 export type PackageVersion = { versionId: string } | { namespace: string; version: string }
@@ -20,15 +21,6 @@ export type InstallSettings = {
 export type Retries = { retries: number; retry_interval: number; retry_interval_add: number }
 export const defaultRetries: Retries = { retries: 20, retry_interval: 5, retry_interval_add: 30 }
 
-/** What Salesforce answers while a new version is still spreading, or while another install holds the org. */
-const temporary = [
-  'This package is not yet available',
-  'InstalledPackage version number',
-  "The requested package doesn't yet exist or has been deleted",
-  'unable to obtain exclusive access to this record',
-  'invalid cross reference id',
-]
-
 /** Install a package version unless the org already has it. Returns whether it installed anything. */
 export async function installPackage(org: Org, wanted: PackageVersion, settings: InstallSettings = {},
   { logger, signal, label, ...retry }: Partial<Retries> & { logger: Logger; signal?: AbortSignal; label?: string }): Promise<boolean> {
@@ -38,16 +30,19 @@ export async function installPackage(org: Org, wanted: PackageVersion, settings:
     return false
   }
   const { retries, retry_interval, retry_interval_add } = { ...defaultRetries, ...retry }
+  if (!Number.isSafeInteger(retries) || retries < 0 || [retry_interval, retry_interval_add].some(n => !Number.isFinite(n) || n < 0))
+    throw new NimbaError('INVALID_OPTION', 'Use a nonnegative whole retry count and nonnegative wait times.')
   logger.info(`Installing ${name}.`)
   for (let attempt = 0; ; attempt++) {
+    signal?.throwIfAborted()
+    if (attempt && await isInstalled(org, wanted)) return false
     try {
       await ('versionId' in wanted ? installById(org, wanted.versionId, settings, signal) : installByNumber(org, wanted, settings, signal))
       return true
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      if (attempt >= retries || !temporary.some(text => message.includes(text))) throw error
-      const seconds = retry_interval + attempt * retry_interval_add
-      logger.warn(`${name} cannot be installed yet. Trying again in ${seconds} seconds.`)
+      if (!(error instanceof InstallFailure) || !error.temporary || attempt >= retries) throw error
+      const seconds = Math.min(30, retry_interval + attempt * retry_interval_add)
+      logger.warn(`${error.summary} Retrying ${name} in ${seconds} seconds (retry ${attempt + 1} of ${retries}).`)
       await pause(seconds * 1000, undefined, { signal })
     }
   }
@@ -68,8 +63,18 @@ async function installById(org: Org, versionId: string, settings: InstallSetting
     `SELECT Id, Status, Errors FROM PackageInstallRequest WHERE ${where}`, { tooling: true })
   // A request that an interrupted run left behind is still installing the package.
   const [running] = await requests(`SubscriberPackageVersionKey = ${quote(versionId)} AND Status = 'IN_PROGRESS'`)
+  if (running?.Status === 'IN_PROGRESS' && !running.Id)
+    throw new NimbaError('PACKAGE_INSTALL_FAILED', 'A package installation is in progress. Check Salesforce before retrying.')
+  // An installation key must never appear in a query URL.
+  if (!running?.Id && !settings.password) await checkAvailability(org, versionId)
+  signal?.throwIfAborted()
   const job = await beginJob(org, 'install')
-  const id = running?.Id ?? await requestInstall(org, versionId, settings)
+  const id = running?.Id ?? await requestInstall(org, versionId, settings).catch(async error => {
+    const failure = error instanceof InstallFailure ? error : refusal(error, settings.password)
+    if (!failure) throw error
+    await job?.finish(false)
+    throw failure
+  })
   await job?.accepted(id)
   await poll(async () => {
     const [request] = await requests(`Id = ${quote(id)}`)
@@ -79,9 +84,10 @@ async function installById(org: Org, versionId: string, settings: InstallSetting
     }
     // Salesforce can report UNKNOWN for a while. Only ERROR is final.
     if (request && request.Status !== 'ERROR') return undefined
-    if (request?.Status === 'ERROR') await job?.finish(false)
-    const reasons = request?.Errors?.errors.map(error => error.message).join('\n')
-    throw new NimbaError('PACKAGE_INSTALL_FAILED', reasons || `Install request ${id} ended as ${request?.Status ?? 'missing'}.`)
+    if (!request) throw new NimbaError('PACKAGE_INSTALL_FAILED', `Install request ${id} is missing. Check Salesforce before retrying.`)
+    await job?.finish(false)
+    const reasons = request.Errors?.errors?.map(error => error.message) ?? []
+    throw new InstallFailure(reasons.length ? reasons : [`Install request ${id} ended as ERROR.`], settings.password)
   }, signal)
 }
 
@@ -95,7 +101,8 @@ async function requestInstall(org: Org, versionId: string, settings: InstallSett
     ...settings.apex_compile_type && { ApexCompileType: settings.apex_compile_type },
     ...settings.upgrade_type && { UpgradeType: settings.upgrade_type },
   })
-  if (!result.success) throw new NimbaError('PACKAGE_INSTALL_FAILED', result.errors.map(error => error.message).join('\n'))
+  if (result.success === false) throw new InstallFailure(result.errors?.map(error => error.message) ?? [], settings.password)
+  if (!result.id) throw new NimbaError('PACKAGE_INSTALL_FAILED', 'Salesforce returned no installation ID. Check the org before retrying.')
   return result.id
 }
 
@@ -121,7 +128,7 @@ async function installByNumber(org: Org, { namespace, version }: { namespace: st
   }, signal)
   await job?.finish(result.success)
   if (!result.success) {
-    const problems = [result.details?.componentFailures ?? []].flat().map(failure => failure.problem).filter(Boolean)
-    throw new NimbaError('PACKAGE_INSTALL_FAILED', problems.join('\n') || result.errorMessage || `Deployment ${id} ended as ${result.status}.`)
+    const problems = [result.details?.componentFailures ?? []].flat().flatMap(failure => failure.problem ? [failure.problem] : [])
+    throw new InstallFailure(problems.length ? problems : [result.errorMessage || `Deployment ${id} ended as ${result.status}.`], settings.password)
   }
 }

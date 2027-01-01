@@ -40,7 +40,7 @@ export class InstallPackage extends OrgTask<Options> {
     ...urlFormat,
     retries: { type: 'number', description: 'How often to try again while a new version is not available yet. Defaults to 20.' },
     retry_interval: { type: 'number', description: 'Seconds before the first retry. Defaults to 5.' },
-    retry_interval_add: { type: 'number', description: 'Seconds added to the wait before each further retry. Defaults to 30.' },
+    retry_interval_add: { type: 'number', description: 'Seconds added before each further retry. Defaults to 30. Each wait is capped at 30 seconds.' },
   }
   static override outputs = { installed: { type: 'boolean' as const, description: 'False when the org already had the version.' } }
 

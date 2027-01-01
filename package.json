@@ -1,7 +1,7 @@
 {
   "name": "nimba",
   "license": "MIT",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "description": "Salesforce automation from tasks and flows in nimba.yml.",
   "type": "module",
@@ -31,7 +31,7 @@
     "test": "vitest run",
     "check": "npm run typecheck && npm run build && npm test",
     "test:package": "node tests/installed-package.mjs",
-    "pack:beta": "node scripts/pack-beta.mjs"
+    "pack:npm": "node scripts/pack-npm.mjs"
   },
   "optionalDependencies": {
     "@earendil-works/pi-durable": "1.5.2",

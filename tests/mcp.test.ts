@@ -22,14 +22,14 @@ const yaml = (text: string) => writeFile(join(directory, 'nimba.yml'), text)
 const token = '00D000000000001!token'
 
 /** Start `nimba mcp` as a client would. `answer` makes it a client that can ask its user. */
-async function connect({ answer, env = {} }: { answer?: () => ElicitResult; env?: Record<string, string> } = {}) {
+async function connect({ answer, env = {}, plan = false }: { answer?: () => ElicitResult; env?: Record<string, string>; plan?: boolean } = {}) {
   const client = new Client({ name: 'test', version: '1' }, { capabilities: answer ? { elicitation: {} } : {} })
   if (answer) client.setRequestHandler(ElicitRequestSchema, answer)
   const errors: Error[] = []
   client.onerror = error => errors.push(error)
   await client.connect(new StdioClientTransport({
     command: process.execPath,
-    args: [resolve('dist/cli/index.js'), 'mcp'],
+    args: [resolve('dist/cli/index.js'), 'mcp', ...plan ? ['--access', 'plan'] : []],
     cwd: directory, stderr: 'ignore', env: { ...getDefaultEnvironment(), ...env },
   }))
   closing.push(() => client.close())
@@ -53,6 +53,24 @@ async function production(rows: object[] = []) {
   const applied = () => server.received.filter(({ path }) => path.endsWith('/executeAnonymous')).length
   return { applied, env: { SF_ORG_INSTANCE_URL: server.org.connection.instanceUrl, HOME: directory, USERPROFILE: directory } }
 }
+
+it('plans after an npm environment change without replacing a busy daemon', async () => {
+  const env = { HOME: directory, USERPROFILE: directory }
+  const cli = async (...args: string[]) => JSON.parse((await promisify(execFile)(process.execPath,
+    [resolve('dist/cli/index.js'), 'daemon', ...args], { cwd: directory, env: { ...getDefaultEnvironment(), ...env }, windowsHide: true })).stdout)
+  await yaml('flows: { slow: { steps: { 1: { task: util_sleep, options: { seconds: 90 } } } } }')
+  const { id } = await cli('start', 'flow', 'slow')
+  closing.push(() => cli('stop'))
+  const planner = await connect({ plan: true, env: { ...env, npm_config_prefix: directory } })
+  const inspect = () => planner.call('plan_flow', { flow: 'slow' })
+  try {
+    expect((await inspect()).isError).toBe(true)
+    expect(await cli('status', id)).toMatchObject({ state: 'running' })
+  } finally { await cli('cancel', id) }
+  await expect.poll(async () => (await cli('status', id)).state, { timeout: 20_000 }).toBe('cancelled')
+  expect(await inspect()).toMatchObject({ isError: false, text: expect.stringContaining('util_sleep') })
+  expect(await cli('status', id)).toMatchObject({ state: 'cancelled' })
+}, 90_000)
 
 it('reconnects CLI and MCP clients to the same worktree and cancels a background run', async () => {
   const env = { HOME: directory, USERPROFILE: directory, NIMBA_ENV: 'test' }
