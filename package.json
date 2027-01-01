@@ -1,7 +1,7 @@
 {
   "name": "nimba",
   "license": "MIT",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
   "description": "Salesforce automation from tasks and flows in nimba.yml.",
   "type": "module",
@@ -38,7 +38,7 @@
     "@earendil-works/pi-telemetry": "1.5.2"
   },
   "dependencies": {
-    "@db-lyon/flowkit": "^0.37.0",
+    "@db-lyon/flowkit": "^0.38.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@salesforce/core": "^9.8.0",
     "@salesforce/kit": "^4.0.12",

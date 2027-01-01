@@ -22,6 +22,7 @@ export const action = z.discriminatedUnion('kind', [
     json: z.boolean().optional(), config: name.optional(), patch: name.optional(), source: name.optional(), verifyScratch: z.boolean().optional(),
   }) }),
   z.object({ kind: z.literal('actions') }),
+  z.strictObject({ kind: z.literal('discoverGrounding'), name }),
   z.object({ kind: z.literal('action'), name, action: name, input: fields }),
   z.object({ kind: z.literal('runner'), config: name, options: z.strictObject({ flowName: name, skip: z.array(name).optional(),
     params: fields.optional(), optionsScope: z.enum(['flat', 'step']).optional(), plan: z.boolean().optional(),

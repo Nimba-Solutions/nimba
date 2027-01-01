@@ -36,10 +36,12 @@ async function wizard(root: string, options: Setup) {
   }
   const preferences = await multiSelect('Project preferences', [
     { value: 'guidance', label: 'Add agent guidance', hint: 'Project instructions for discovery and recovery', checked: !!options.guidance },
+    { value: 'skills', label: 'Link Salesforce skills', hint: 'Add references to agent instructions without installing skills', checked: !!options.sfSkills },
     { value: 'feedback', label: 'Allow local feedback drafts', hint: 'Sending requires separate review', checked: (options.feedback ?? feedbackMode(root)) === 'defer' },
     ...kind === 'Nimba' ? [] : [{ value: 'fix', label: 'Enable automatic fixes', hint: 'May send Apex to your provider and edit files', checked: !!options.fixes }],
   ])
   options.guidance = preferences.includes('guidance')
+  options.sfSkills = preferences.includes('skills')
   options.feedback = preferences.includes('feedback') ? 'defer' : 'off'
   if (kind !== 'Nimba') options.fixes = preferences.includes('fix')
 }
@@ -55,6 +57,7 @@ async function setup(options: Setup) {
   if (!options.json) {
     heading((options.dryRun ? 'Preview' : 'Setup') + '   /   ' + project)
     table(files.map(({ action, path }) => [action, path]))
+    if (plan.summary.skillLinks) note('Salesforce skills · links only · ' + plan.summary.skillLinks)
     if (feedbackChanged) note('Local feedback · ' + feedback)
     if (!files.length && !feedbackChanged) print('No changes needed.')
     for (const warning of warnings) warn(warning)
@@ -74,7 +77,7 @@ async function setup(options: Setup) {
     if (files.length || feedbackChanged) success('Setup saved.')
     if (verification?.ok) success('Project plan verified · ' + verification.flow + ' · ' + verification.steps + ' steps')
     else if (verification) warn(verification.message)
-    if (plan.summary.clients.length) note('Restart the selected clients in this folder. Run nimba doctor --mcp to check the server.')
+    if (plan.summary.clients.length && !options.remove) note('Restart the selected clients in this folder. Run nimba doctor --mcp to check the server.')
     if (!options.remove) note('Inspect your project with nimba flow list.')
   }
   if (verification && !verification.ok) process.exitCode = 1
@@ -86,9 +89,10 @@ export function initCommand(program: Command) {
     .option('--clients <list>', 'comma-separated project clients: codex, claude, cursor, vscode', clientNames)
     .addOption(new Option('--access <mode>', 'MCP tools for selected clients (new connections default to plan)').choices(['plan', 'owner']))
     .option('--guidance', 'add project instructions for agents')
+    .option('--sf-skills', 'link Salesforce skills in agent instructions without installing them')
     .option('--fixes', 'enable automatic fixes in a new manifest')
     .addOption(new Option('--feedback <mode>', 'local feedback drafts in this checkout').choices(['off', 'defer']))
-    .addOption(new Option('--remove', 'remove unchanged managed client entries and guidance').conflicts(['name','access','fixes','feedback','guidance']))
+    .addOption(new Option('--remove', 'remove managed clients and guidance, or just skill links with --sf-skills').conflicts(['name','access','fixes','feedback','guidance']))
     .option('--dry-run', 'preview changes without writing')
     .option('--yes', 'apply the specified settings without prompting')
     .option('--json', 'print a machine-readable summary')

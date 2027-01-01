@@ -15,6 +15,7 @@ Nimba has a task for every CumulusCI task except `metadeploy_publish`, which `ni
 | Run tasks and flows from an AI agent with `nimba mcp` | Queries: scratch org. Changes: tested locally |
 | [Share project execution across clients](daemon.md), recover job status and deduplicate turns | Tested locally |
 | [Salesforce actions](bridge.md) and [remote CI](remote.md) | Tested with simulated orgs |
+| [Metadata Grounding](bridge.md#find-existing-metadata) | Tested against a local MCP server. Live Salesforce verification is pending. |
 | [Project plugins](plugins.md) | Tested locally with a simulated org |
 | [Run tasks and flows in the background](daemon.md), reconnect and retry a deployment | Tested locally |
 | Services of a project's own, with several logins | Tested locally |

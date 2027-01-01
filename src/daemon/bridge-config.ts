@@ -9,16 +9,18 @@ import type { Project, RunOptions } from '../project.js'
 import { defaultPolicy, stopWhenCancelled, writePolicy } from '../salesforce/guards.js'
 import { registerActions } from './plugins.js'
 import { OrgBridge } from './bridge.js'
+import { groundingConfig } from '../salesforce/grounding.js'
 
 const name = z.string().regex(/^[a-z][a-z0-9_]{0,99}$/)
 const base = { name, effect: z.enum(['read', 'write']) }
 const settings = z.strictObject({
+  metadataGrounding: groundingConfig.optional(),
   actions: z.array(z.discriminatedUnion('transport', [
     z.strictObject({ ...base, transport: z.literal('sf'), executable: z.string(), command: z.array(z.string()),
       flags: z.record(name, z.strictObject({ flag: z.string(), choices: z.array(z.string().min(1)).min(1) })).default({}) }),
     z.strictObject({ ...base, transport: z.literal('hosted'), path: z.string(), tool: z.string(),
       parameters: z.record(name, z.enum(['string', 'boolean', 'integer'])).default({}) }),
-  ])),
+  ])).default([]),
 })
 
 export function bridgeConfigPath(directory: string): string {
@@ -38,14 +40,14 @@ async function declarations(directory: string) {
   const info = await lstat(path).catch(error => {
     if (error.code !== 'ENOENT') throw error
   })
-  if (!info) return []
+  if (!info) return { actions: [], metadataGrounding: undefined }
   const root = await realpath(directory)
   outside(root, await realpath(path))
   const trustedOwner = !process.getuid || info.uid === process.getuid() || info.uid === 0
   if (!info.isFile() || info.nlink !== 1 || !trustedOwner || info.size > 65536 || (process.platform !== 'win32' && (info.mode & 0o022))) {
     throw new NimbaError('BRIDGE_CONFIG', 'Use a private bridge settings file of at most 64 KiB.')
   }
-  const { actions } = await readFile(path, 'utf8').then(text => settings.parse(JSON.parse(text))).catch(() => {
+  const { actions, metadataGrounding } = await readFile(path, 'utf8').then(text => settings.parse(JSON.parse(text))).catch(() => {
     throw new NimbaError('BRIDGE_CONFIG', 'Check the action declarations in the bridge settings file.')
   })
   for (const spec of actions) {
@@ -54,7 +56,7 @@ async function declarations(directory: string) {
     spec.executable = await realpath(spec.executable)
     outside(root, spec.executable)
   }
-  return actions
+  return { actions, metadataGrounding }
 }
 
 export async function loadBridge(project: Pick<Project, 'directory' | 'config'> | undefined, options: RunOptions = {}) {
@@ -66,7 +68,9 @@ export async function loadBridge(project: Pick<Project, 'directory' | 'config'> 
   ], [cancel, policy, ...options.guards ?? []])
   if (!project) return bridge
   registerActions(bridge)
-  for (const spec of await declarations(project.directory)) {
+  const { actions, metadataGrounding } = await declarations(project.directory)
+  if (metadataGrounding) bridge.grounding(project.directory, bridgeConfigPath(project.directory) + '.oauth.json', metadataGrounding)
+  for (const spec of actions) {
     if (spec.transport === 'sf') {
       const flags = Object.entries(spec.flags)
       bridge.sf({ ...spec, flags: Object.fromEntries(flags.map(([name, { flag }]) => [name, flag])),

@@ -5,6 +5,7 @@ import type { Connection } from '@salesforce/core'
 import { enforce } from '../policy.js'
 import type { RequestGuard } from './guards.js'
 import { OrgSessions } from './sessions.js'
+import { grounding, type GroundingCall } from './grounding.js'
 import { guardTransport, type HttpResponse, type OrgIdentity, type OrgRequest, type RequestGuards, type Transport } from './requests.js'
 
 export const pluginGuards = new AsyncLocalStorage<readonly RequestGuard[]>()
@@ -27,6 +28,14 @@ export class Org {
 
   /** The username an alias stands for, or the username itself. */
   static username = OrgSessions.username
+
+  discoverGrounding(directory: string, tokenPath: string, signal?: AbortSignal) {
+    return grounding({ org: this.identity, instance: this.connection.instanceUrl, guards: this.guards }, directory, tokenPath, signal)
+  }
+
+  runGrounding(directory: string, tokenPath: string, call: GroundingCall, signal?: AbortSignal) {
+    return grounding({ org: this.identity, instance: this.connection.instanceUrl, guards: this.guards }, directory, tokenPath, signal, call)
+  }
 
   /** Connect to an org the Salesforce CLI has authorized, by alias or username. */
   static async connect(aliasOrUsername: string, guards: Iterable<RequestGuard> = []): Promise<Org> {
