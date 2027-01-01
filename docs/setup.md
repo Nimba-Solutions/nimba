@@ -29,6 +29,21 @@ Review these files before sharing them with the team. If a client already has a 
 
 Automatic fixes can send Apex excerpts to the configured provider, edit files and use scratch orgs. On an existing project, review [automatic fixes](recover.md) before changing `fix` in nimba.yml.
 
+## Link Salesforce skills
+
+Select **Link Salesforce skills** in the wizard or use `--sf-skills`. This adds links for Apex tests, SOQL, Salesforce Flow, Lightning web components and permission sets to your agent instructions. It works independently of **Add agent guidance**. Setup runs offline and leaves skill installation to you.
+
+```sh
+nimba init --sf-skills --dry-run
+nimba init --sf-skills --yes
+```
+
+Without a client list, these commands target AGENTS.md and leave MCP settings alone. Selecting Claude Code adds links to CLAUDE.md. Other selected clients share AGENTS.md.
+
+To install skills separately, review the [Salesforce skills library and client instructions](https://github.com/forcedotcom/sf-skills#-usage). Check the scripts and permissions of each skill before using it.
+
+Run `nimba init --remove --sf-skills --yes` to remove the links from both files while keeping other guidance, MCP settings and any skills you installed separately.
+
 ## Verify the connection
 
 Restart the selected client in the project directory. Accept its project trust prompt only after reviewing the checkout. Ask the agent to inspect the steps of dev_org without running them. In plan mode, ask it to use `plan_flow`. In owner mode, ask it to use `search` and `describe`.

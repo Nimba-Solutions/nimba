@@ -1,6 +1,6 @@
 import { recoverReport } from '../recovery/command.js'
 import { checkCiTarget, verifyCiResult } from './package-hub.js'
-import { loadBridge } from './bridge-config.js'
+import { bridgeConfigPath, loadBridge } from './bridge-config.js'
 import { NimbaError } from '../errors.js'
 import { orgAction } from './org-actions.js'
 import { existsSync } from 'node:fs'
@@ -55,10 +55,15 @@ export async function dispatch(raw: unknown, ctx: RunContext, cb: InvocationCall
       return result
     }
     case 'actions': return (await loadBridge(project, run)).list()
+    case 'discoverGrounding':
     case 'action':
     case 'query': {
       const bridge = await loadBridge(project, run)
       const org = await bridge.connect(await orgs.username(a.name, { create: false }))
+      if (a.kind === 'discoverGrounding') {
+        if (!project) throw new NimbaError('PROJECT_REQUIRED', 'Run nimba init in the project first.')
+        return org.discoverGrounding(project.directory, bridgeConfigPath(project.directory) + '.oauth.json', ctx.signal)
+      }
       return a.kind === 'query' ? bridge.invoke(org, 'query', { soql: a.soql, tooling: a.tooling }, ctx.signal)
         : bridge.invoke(org, a.action, a.input, ctx.signal)
     }
