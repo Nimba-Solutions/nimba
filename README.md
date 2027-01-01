@@ -4,10 +4,10 @@ Connect a coding agent to a Salesforce project. Inspect org data, change metadat
 
 ## Get started
 
-Install [Nimba v0.0.3](https://github.com/Nimba-Solutions/nimba/releases/tag/v0.0.3) with Node.js 22.18 or later and npm.
+Install [Nimba v0.0.4](https://github.com/Nimba-Solutions/nimba/releases/tag/v0.0.4) with Node.js 22.18 or later and npm.
 
 ```sh
-npm install -g --ignore-scripts https://github.com/Nimba-Solutions/nimba/releases/download/v0.0.3/nimba-0.0.3.tgz
+npm install -g --ignore-scripts https://github.com/Nimba-Solutions/nimba/releases/download/v0.0.4/nimba-0.0.4.tgz
 ```
 
 Open a trusted Salesforce project or an empty folder. The [setup wizard](docs/setup.md) detects Salesforce DX, CumulusCI and existing Nimba projects.
@@ -20,6 +20,15 @@ nimba doctor --mcp
 Choose **Plan** to inspect flows and run history or **Owner** to let your coding agent run tasks and flows. Restart the selected client in the project folder. To explore from the terminal, run `nimba flow list`.
 
 [Verify the download](docs/installation.md) · [Inspect work and plugins](docs/inspection.md) · [Send feedback](docs/feedback.md) · [Privacy controls](docs/privacy.md)
+
+## Find existing metadata
+
+Search saved files across Salesforce DX packages and trace references before changing a field. [Local metadata search](docs/metadata.md) works offline.
+
+```sh
+nimba metadata search "renewal date" --object Contract
+nimba metadata impact Contract.Renewal_Date__c --depth 2
+```
 
 ## Connect an org
 
@@ -122,7 +131,7 @@ Pass the returned values to `ci_test_package` with `-o install_managed.version=<
 
 `nimba mcp` serves the project in the current folder over MCP. The agent can list and run tasks and flows, and query an org. The project’s write policy still applies.
 
-Use `nimba init --sf-skills` to [link Salesforce skills](docs/setup.md#link-salesforce-skills) in your agent instructions. To look for existing fields and flows before creating new ones, [connect Metadata Grounding](docs/bridge.md#find-existing-metadata).
+Use `nimba init --sf-skills` to [link Salesforce skills](docs/setup.md#link-salesforce-skills) in your agent instructions. Ask your agent to [search local metadata](docs/metadata.md) before adding a field or flow.
 
 The [project daemon](docs/daemon.md) runs tasks and flows for the CLI, Codex, CI and the TypeScript SDK. [Delegate a session](docs/sessions.md), [set permissions and choose a model](docs/settings.md), [install a plugin](docs/plugins.md), [register Salesforce actions](docs/bridge.md) or [run CI on a remote host](docs/remote.md).
 

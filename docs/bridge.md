@@ -2,6 +2,8 @@
 
 The daemon exposes the native `query` action by default. A project administrator can add selected Salesforce CLI commands and tools from a Salesforce-hosted MCP server. Only register operations that every caller of this project’s daemon may request. Review the plugin, the command’s effects and the data its result can expose.
 
+For a Salesforce DX project, start with [local metadata search](metadata.md). It works offline and can compare fields with an org using your existing CLI login.
+
 ## Choose the settings file
 
 From the project root, print the path of the settings file.

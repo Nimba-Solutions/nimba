@@ -3,7 +3,7 @@ import { dirname, join, relative } from 'node:path/posix'
 import { expect, it } from 'vitest'
 
 /** Lowest first. A file may import from its own layer or a lower one. */
-const layers = [['errors.ts', 'policy.ts', 'json-file.ts', 'network.ts', 'options.ts'], ['salesforce/', 'services/'], ['github/', 'packages/'], ['datasets/', 'metadata/'], ['conditions/', 'tasks/'], ['orgs/', 'publisher/'], ['import/'], ['plugins.ts'], ['config.ts'], ['project.ts', 'releases.ts', 'task-files.ts'], ['recovery/'], ['feedback/'], ['daemon/'], ['mcp.ts'], ['index.ts', 'cli/']]
+const layers = [['errors.ts', 'policy.ts', 'json-file.ts', 'network.ts', 'options.ts'], ['salesforce/', 'services/'], ['github/', 'packages/'], ['datasets/', 'metadata/', 'grounding/'], ['conditions/', 'tasks/'], ['orgs/', 'publisher/'], ['import/'], ['plugins.ts'], ['config.ts'], ['project.ts', 'releases.ts', 'task-files.ts'], ['recovery/'], ['feedback/'], ['daemon/'], ['mcp.ts'], ['index.ts', 'cli/']]
 const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).map(file => file.replaceAll('\\', '/')).filter(file => file.endsWith('.ts'))
 const layerOf = (file: string) => layers.findIndex(layer => layer.some(entry => entry.endsWith('/') ? file.startsWith(entry) : file === entry))
 const imports = (file: string) => [...readFileSync(join('src', file), 'utf8').matchAll(/from '(\.[^']+)'/g)]

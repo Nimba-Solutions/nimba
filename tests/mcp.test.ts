@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { access, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -116,6 +116,25 @@ it('reconnects CLI and MCP clients to the same worktree and cancels a background
   expect(events.filter(event => event.type === 'step_finished').map(event => event.detail.step)).toEqual([1, 2])
 }, 90_000)
 
+it('shares saved metadata between CLI and MCP without a Salesforce login or nimba.yml', async () => {
+  const env = { HOME: directory, USERPROFILE: directory }
+  await writeFile(join(directory, 'sfdx-project.json'), '{"packageDirectories":[{"path":"src"}]}')
+  await mkdir(join(directory, 'src/classes'), { recursive: true })
+  await writeFile(join(directory, 'src/classes/QuoteBuilder.cls'), 'class QuoteBuilder {}')
+  const { call } = await connect({ env })
+  const result = await call('search_metadata', { query: 'quote builder' })
+  expect(result.isError).toBe(false)
+  expect(JSON.parse(result.text).items[0]).toMatchObject({ name: 'QuoteBuilder', package: 'src' })
+  await writeFile(join(directory, 'src/classes/QuoteService.cls'), 'class QuoteService { QuoteBuilder b = new QuoteBuilder(); }')
+  const cli = await promisify(execFile)(process.execPath, [resolve('dist/cli/index.js'), 'metadata', 'impact', 'QuoteBuilder', '--json'],
+    { cwd: directory, env: { ...getDefaultEnvironment(), ...env }, windowsHide: true })
+  const impact = await call('metadata_impact', { name: 'QuoteBuilder' })
+  expect(JSON.parse(impact.text)).toEqual(JSON.parse(cli.stdout))
+  expect(JSON.parse(impact.text).items[0].name).toBe('QuoteService')
+  const planner = await connect({ env, plan: true })
+  expect((await planner.client.listTools()).tools.map(t => t.name)).not.toContain('search_metadata')
+}, 60000)
+
 it('observes an ordinary CLI flow through MCP and deduplicates a durable turn after restart', async () => {
   const env = { HOME: directory, USERPROFILE: directory }
   const cli = async (...args: string[]) => JSON.parse((await promisify(execFile)(process.execPath,
@@ -179,7 +198,7 @@ it('lists and describes the project as nimba.yml stands at each call', async () 
   await yaml('flows: { hello: { description: Say hello, steps: { 1: { task: command, options: { command: echo hi } } } } }')
   const { client, call } = await connect()
   expect((await client.listTools()).tools.map(({ name }) => name).sort()).toEqual([
-    'cancel_run', 'describe', 'feedback', 'list_actions', 'list_jobs', 'list_runs', 'list_settings', 'list_turns', 'list_writes', 'query_org', 'resume_job', 'retry_run', 'review_run', 'run_action', 'run_flow', 'run_status', 'run_task', 'search', 'start_run', 'stop_run', 'watch_run',
+    'cancel_run', 'describe', 'feedback', 'list_actions', 'list_jobs', 'list_runs', 'list_settings', 'list_turns', 'list_writes', 'metadata_impact', 'query_org', 'resume_job', 'retry_run', 'review_run', 'run_action', 'run_flow', 'run_status', 'run_task', 'search', 'search_metadata', 'start_run', 'stop_run', 'watch_run',
   ])
   expect(JSON.parse((await call('search', { text: 'HELLO' })).text)).toEqual({ flows: [{ name: 'hello', description: 'Say hello' }], tasks: [] })
   expect(JSON.parse((await call('describe', { name: 'query' })).text).task.options.query).toMatchObject({ required: true })

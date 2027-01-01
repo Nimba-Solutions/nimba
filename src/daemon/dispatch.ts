@@ -1,3 +1,5 @@
+import { checkScope } from '../grounding/query.js'
+import { metadata } from '../grounding/catalog.js'
 import { recoverReport } from '../recovery/command.js'
 import { checkCiTarget, verifyCiResult } from './package-hub.js'
 import { bridgeConfigPath, loadBridge } from './bridge-config.js'
@@ -15,6 +17,11 @@ import { hide, redact } from '../services/redact.js'
 import { request, fingerprint } from './contract.js'
 import { runOptions } from './callbacks.js'
 
+async function workspace() {
+  const project = existsSync('nimba.yml') ? await Project.load() : undefined
+  return { project, orgs: project?.orgs ?? new ProjectOrgs(undefined, new Map()) }
+}
+
 export async function dispatch(raw: unknown, ctx: RunContext, cb: InvocationCallbacks, jobs: SalesforceJobs) {
   const input = request.parse(raw)
   const a = input.action
@@ -25,6 +32,14 @@ export async function dispatch(raw: unknown, ctx: RunContext, cb: InvocationCall
   ctx.label(label)
   const run = runOptions(input, ctx, cb)
   switch (a.kind) {
+    case 'metadata': {
+      checkScope(a.request)
+      if (!('org' in a.request && a.request.org)) return metadata(process.cwd(), a.request, undefined, ctx.signal)
+      const { project, orgs } = await workspace()
+      const bridge = await loadBridge(project, run)
+      const org = await bridge.connect(await orgs.username(a.request.org, { create: false }))
+      return metadata(process.cwd(), a.request, org, ctx.signal)
+    }
     case 'recover': return recoverReport(a.file, a.flags, ctx.signal)
     case 'details':
     case 'browser':
@@ -38,8 +53,7 @@ export async function dispatch(raw: unknown, ctx: RunContext, cb: InvocationCall
     }
     case 'settle': return settleStep(a.folder, a)
   }
-  const project = existsSync('nimba.yml') ? await Project.load() : undefined
-  const orgs = project?.orgs ?? new ProjectOrgs(undefined, new Map())
+  const { project, orgs } = await workspace()
   switch (a.kind) {
     case 'default': return orgs.setDefault(a.name)
     case 'scratch': return orgs.scratch(a.name, a.settings)

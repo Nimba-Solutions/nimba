@@ -13,6 +13,7 @@ Nimba is [flowkit](https://www.npmjs.com/package/@db-lyon/flowkit) plus Salesfor
 | `src/services` | Keeps the logins of GitHub, Marketing Cloud and a project's own services in the keychain of the operating system. |
 | `src/github`, `src/packages` | Read and change a GitHub repository: releases, tags, branches and release notes. Compare and install package versions, and resolve dependencies. |
 | `src/datasets` | Reads a dataset and its mapping, and plans a load or a capture. |
+| `src/grounding` | Index local Salesforce components, trace static references and compare fields with an org. Flowkit ranks search results and traverses dependencies. |
 | `src/metadata` | Prepares, deploys and retrieves metadata files, with namespace tokens and transforms. |
 | `src/conditions` | Reads and decides `when` conditions. |
 | `src/tasks` | One file for each kind of task. Each task is a flowkit task. |
