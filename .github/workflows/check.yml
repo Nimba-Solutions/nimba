@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: Nimba-Solutions/nimba-actions
-          ref: 2f568a091db73e53ccfb87c72c1214ee8bf78131 # v0.19.1
+          ref: 9a896999579e6f3d7224e3379f3246d3a8aa136a # v0.20.2
           path: .nimba-actions
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -39,6 +39,28 @@ jobs:
       - run: npm ci && npm run build
       - name: Test the candidate CLI
         run: NIMBA_CLI="$PWD/dist/cli/index.js" node .nimba-actions/tests/daemon.mjs "$(node -p "require('./package.json').version")"
+
+  onboarding:
+    name: Clean install and MCP on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run pack:npm
+      - shell: bash
+        run: npm run test:package -- nimba-dev-*.tgz
 
   check:
     strategy:
@@ -76,11 +98,6 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run test:package
-      - name: Test the npm beta package
-        if: matrix.os == 'ubuntu-24.04' && matrix.node == 24
-        run: |
-          npm run pack:beta -- 0.0.0-beta.0
-          npm run test:package -- nimba-cli-0.0.0-beta.0.tgz
       - name: Verify the self-hosted Publisher image
         if: matrix.os == 'ubuntu-24.04' && matrix.node == 24
         run: |

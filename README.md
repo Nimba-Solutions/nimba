@@ -2,36 +2,24 @@
 
 Connect a coding agent to a Salesforce project. Inspect org data, change metadata and run project flows through MCP, the CLI or TypeScript. See [feature status](docs/status.md).
 
-## Connect your agent
+## Get started
 
-[Install Nimba](docs/installation.md), then open a trusted project directory.
+Install [Nimba v0.0.1](https://github.com/Nimba-Solutions/nimba/releases/tag/v0.0.1) with Node.js 22.18 or later and npm.
+
+```sh
+npm install -g --ignore-scripts https://github.com/Nimba-Solutions/nimba/releases/download/v0.0.1/nimba-0.0.1.tgz
+```
+
+Open a trusted Salesforce project or an empty folder. The [setup wizard](docs/setup.md) detects Salesforce DX, CumulusCI and existing Nimba projects.
 
 ```sh
 nimba init
 nimba doctor --mcp
 ```
 
-The [setup wizard](docs/setup.md) recognizes existing Nimba, Salesforce DX and CumulusCI projects. Choose which clients to configure and whether they can inspect plans or run work. Restart your client in the project folder.
+Choose **Plan** to inspect flows and run history or **Owner** to let your coding agent run tasks and flows. Restart the selected client in the project folder. To explore from the terminal, run `nimba flow list`.
 
-[Inspect work and plugins](docs/inspection.md) · [Report a missing tool](docs/feedback.md) · [Review privacy controls](docs/privacy.md)
-
-## Start a project
-
-Build Nimba from this repository with Node.js 22.18 or later. Nimba is not yet on npm.
-
-```bash
-npm ci
-npm run build
-npm link
-```
-
-Choose the command for your project folder.
-
-| Starting point | Command |
-| --- | --- |
-| Empty folder | `nimba project init` prompts for settings and creates a deployable project. |
-| Salesforce DX (`sfdx-project.json`) | `nimba project import` |
-| CumulusCI (`cumulusci.yml`) | [`nimba import`](#move-from-cumulusci) |
+[Verify the download](docs/installation.md) · [Inspect work and plugins](docs/inspection.md) · [Send feedback](docs/feedback.md) · [Privacy controls](docs/privacy.md)
 
 ## Connect an org
 

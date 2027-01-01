@@ -59,7 +59,11 @@ function backgroundTools(server: McpServer, mode = 'owner') {
   if (mode !== 'owner' && mode !== 'read') server.registerTool('plan_flow', {
     description: 'List declared flow steps without evaluating conditions or running code.',
     inputSchema: { flow: z.string() }, annotations: readOnly,
-  }, ({ flow }) => answer(async () => JSON.stringify(await (await connect()).inspect({ kind: 'plan', flow }))))
+  }, ({ flow }) => answer(async () => {
+    // A local client may refresh an idle daemon after installation changes its environment.
+    const daemon = await connect(true, process.cwd(), process.env.NIMBA_SESSION_FILE === undefined)
+    return JSON.stringify(await daemon.inspect({ kind: 'plan', flow }))
+  }))
   if (mode === 'owner') server.registerTool('list_settings', {
     description: 'Show effective runtime settings, their sources and ignored overrides.',
     inputSchema: {}, annotations: readOnly,

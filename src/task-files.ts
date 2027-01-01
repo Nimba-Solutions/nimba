@@ -17,7 +17,7 @@ export function provideNimba(): void {
   ready = true
   registerHooks({
     resolve(name, context, next) {
-      if (name === 'nimba' || name === '@nimba/cli') return next(packageName, { ...context, parentURL: import.meta.url })
+      if (name === 'nimba' || name === '@nimba/dev') return next(packageName, { ...context, parentURL: import.meta.url })
       const resolved = next(name, name === '@db-lyon/flowkit' ? { ...context, parentURL: import.meta.url } : context)
       const run = scope.getStore()
       if (!run || !resolved.url.startsWith(run.prefix) || resolved.url.includes('/node_modules/')) return resolved

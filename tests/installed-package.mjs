@@ -10,9 +10,9 @@ const node = (cwd, ...args) => execFileSync(process.execPath, args, { cwd, encod
 const npm = process.env.npm_execpath
 try {
   mkdirSync(folder)
-  const beta = process.argv[2]
-  const name = beta ? '@nimba/cli' : 'nimba'
-  const file = beta ? resolve(beta) : './' + JSON.parse(node(process.cwd(), npm, 'pack', '--json', '--pack-destination', folder))[0].filename
+  const tarball = process.argv[2]
+  const name = tarball ? '@nimba/dev' : 'nimba'
+  const file = tarball ? resolve(tarball) : './' + JSON.parse(node(process.cwd(), npm, 'pack', '--json', '--pack-destination', folder))[0].filename
   writeFileSync(join(folder, 'package.json'), '{"private":true}')
   node(folder, npm, 'install', '--no-audit', '--no-fund', file)
   node(folder, '--input-type=module', '-e', `
@@ -20,7 +20,7 @@ try {
     import { provideNimba } from './node_modules/${name}/dist/task-files.js'
     import assert from 'node:assert/strict'
     provideNimba()
-    for (const id of ['nimba', '@nimba/cli']) assert.equal((await import(id)).Project, Project)
+    for (const id of ['nimba', '@nimba/dev']) assert.equal((await import(id)).Project, Project)
   `)
   const env = { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH')),
     PATH: join(folder, 'node_modules', '.bin') + delimiter + process.env.PATH,
@@ -67,7 +67,7 @@ try {
   const { version, license } = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'))
   assert.equal(license, 'MIT')
   assert.equal(readFileSync(join(installed, 'LICENSE'), 'utf8'), readFileSync('LICENSE', 'utf8'))
-  if (beta) assert.equal(basename(beta), 'nimba-cli-' + version + '.tgz')
+  if (tarball) assert.equal(basename(tarball), 'nimba-dev-' + version + '.tgz')
   else assert.equal(version, JSON.parse(readFileSync('package.json', 'utf8')).version)
   assert.equal(run('nimba --version'), version)
   assert.match(run('nimba-publisher --help'), /test-releases/)

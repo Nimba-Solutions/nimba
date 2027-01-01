@@ -1,13 +1,26 @@
 # Install Nimba
 
-Use Node.js 22.18 or later, npm and GitHub CLI. Run these commands in PowerShell or a POSIX shell.
+Use Node.js 22.18 or later and npm. Choose either the direct install below or [verify the checksum before installing](#install-with-checksum-verification).
+
+## Direct install
+
+```sh
+npm install -g --ignore-scripts https://github.com/Nimba-Solutions/nimba/releases/download/v0.0.1/nimba-0.0.1.tgz
+nimba --version
+```
+
+In an empty folder or a trusted Salesforce project, run `nimba init` and then `nimba doctor --mcp`. [Choose your agent and access level](setup.md).
+
+## Install with checksum verification
+
+For a checksum check before installation, use Git and GitHub CLI to run the release installer.
 
 ```sh
 git clone https://github.com/Nimba-Solutions/nimba.git
 cd nimba
 ```
 
-## Check a release
+### Check a release
 
 ```sh
 gh auth status --hostname github.com
@@ -18,7 +31,7 @@ The installer compares your global npm version of Nimba with the highest stable 
 
 Confirm the expected SHA-256 digest with the release maintainer before installing. A checksum from the same source as the archive cannot independently establish who published it.
 
-## Install
+### Install
 
 Replace `DIGEST` with the verified 64-character SHA-256 from the [v0.0.1 release](https://github.com/Nimba-Solutions/nimba/releases/tag/v0.0.1). For another release, change both the version and digest.
 
