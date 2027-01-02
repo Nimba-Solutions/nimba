@@ -38,13 +38,14 @@ async function issue(mode: string, { file, minutes, maxRuns }: { file: string; m
   const handle = await open(path, 'wx', 0o600).catch(() => { throw invalidFile() })
   let saved = false
   // Issuance may take a daemon restart. Do not write through a new link or delete a replacement file.
-  const reserved = await handle.stat().catch(async () => {
+  // Windows file IDs can exceed the precision of a JavaScript number.
+  const reserved = await handle.stat({ bigint: true }).catch(async () => {
     await handle.close()
     throw invalidFile()
   })
   const stillReserved = async () => {
-    const current = await lstat(path).catch(() => undefined)
-    return current?.isFile() && current.dev === reserved.dev && current.ino === reserved.ino && current.nlink === 1
+    const current = await lstat(path, { bigint: true }).catch(() => undefined)
+    return current?.isFile() && current.dev === reserved.dev && current.ino === reserved.ino && current.nlink === 1n
   }
   try {
     const client = await connect()
