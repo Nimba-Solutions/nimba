@@ -1,3 +1,4 @@
+export type { MetadataRequest, MetadataItem, MetadataResult } from './grounding/query.js'
 export type { NimbaPluginApi, PluginAction } from './daemon/plugins.js'
 export { listPlugins, managePlugins, pluginView } from './plugins.js'
 export { settings, changeSettings } from './policy.js'

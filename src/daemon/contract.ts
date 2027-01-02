@@ -1,3 +1,4 @@
+import { metadataRequest } from '../grounding/query.js'
 import type { RetrySettings } from '@db-lyon/flowkit'
 import { createHash } from 'node:crypto'
 import { NamedScratchSchema } from '../orgs/definitions.js'
@@ -22,6 +23,7 @@ export const action = z.discriminatedUnion('kind', [
     json: z.boolean().optional(), config: name.optional(), patch: name.optional(), source: name.optional(), verifyScratch: z.boolean().optional(),
   }) }),
   z.object({ kind: z.literal('actions') }),
+  z.strictObject({ kind: z.literal('metadata'), request: metadataRequest }),
   z.strictObject({ kind: z.literal('discoverGrounding'), name }),
   z.object({ kind: z.literal('action'), name, action: name, input: fields }),
   z.object({ kind: z.literal('runner'), config: name, options: z.strictObject({ flowName: name, skip: z.array(name).optional(),

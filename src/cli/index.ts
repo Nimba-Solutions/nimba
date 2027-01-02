@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { metadataCommands } from './metadata.js'
 import { actionCommands } from './action.js'
 import { initCommand } from './setup/init.js'
 import { doctorCommand } from './setup/doctor.js'
@@ -42,7 +43,7 @@ const program = new Command('nimba').description('Automate Salesforce with tasks
 
 program.commandsGroup('Development')
 const delegated = process.env.NIMBA_SESSION_FILE !== undefined
-for (const add of delegated ? [daemonCommands, sessionCommands, statusCommand] : [flowCommands, taskCommands, orgCommands, actionCommands, daemonCommands, sessionCommands]) add(program)
+for (const add of delegated ? [daemonCommands, sessionCommands, statusCommand] : [flowCommands, taskCommands, orgCommands, actionCommands, metadataCommands, daemonCommands, sessionCommands]) add(program)
 if (!delegated) {
   program.commandsGroup('Project setup')
   for (const add of [initCommand, projectCommands, importCommands, sourceCommands, pluginCommands, settingsCommands, serviceCommands]) add(program)

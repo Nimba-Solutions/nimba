@@ -1,3 +1,4 @@
+import type { MetadataRequest, MetadataResult } from '../grounding/query.js'
 import { fingerprint } from './contract.js'
 import { resolve } from 'node:path'
 import type { FlowRunner, FlowRunResult, Logger, TaskResult } from '@db-lyon/flowkit'
@@ -57,6 +58,9 @@ export class Project extends Runtime {
   daemon() { return connect(true, this.directory) }
   actions() {
     return invoke<ReturnType<import('./bridge.js').OrgBridge['list']>>(this.directory, { kind: 'actions' })
+  }
+  metadata(request: MetadataRequest, run?: RunOptions) {
+    return invoke<MetadataResult>(this.directory, { kind: 'metadata', request }, run)
   }
   action(org: string, action: string, input: Record<string, unknown>, run?: RunOptions) {
     return invoke<unknown>(this.directory, { kind: 'action', name: org, action, input }, run)

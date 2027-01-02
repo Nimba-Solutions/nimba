@@ -1,3 +1,4 @@
+import { impactFields, searchFields, type MetadataRequest, type MetadataResult } from './grounding/query.js'
 import { redact } from './services/redact.js'
 import { feedbackFields } from './feedback/index.js'
 import { readFileSync } from 'node:fs'
@@ -132,7 +133,27 @@ function takeStdout(): Writable {
   return new Writable({ write: (chunk: Buffer, _encoding, done) => { send(chunk, done) } })
 }
 
+async function metadataAnswer(request: MetadataRequest, signal: AbortSignal) {
+  const result = await invoke<MetadataResult>(process.cwd(), { kind: 'metadata', request }, { signal })
+  let text = JSON.stringify(result)
+  while (text.length > resultLimit && result.items.length > 1) {
+    result.truncated = true
+    result.items.pop()
+    text = JSON.stringify(result)
+  }
+  if (text.length > resultLimit) throw new NimbaError('METADATA_SIZE', 'Use the CLI for this large component.')
+  return text
+}
+
 function inspectTools(server: McpServer) {
+  server.registerTool('search_metadata', {
+    description: 'Find existing Salesforce components by keyword or API name. Searches saved project files. Specify org and object together to include visible org fields.',
+    inputSchema: searchFields, annotations: readOnly,
+  }, (request, call) => answer(() => metadataAnswer(request, call.signal)))
+  server.registerTool('metadata_impact', {
+    description: 'Find potential uses of a component in local source. Static references can miss dynamic code and include ambiguous matches.',
+    inputSchema: impactFields, annotations: readOnly,
+  }, (request, call) => answer(() => metadataAnswer(request, call.signal)))
   server.registerTool('search', {
     description: 'List the tasks and flows of this Nimba project, or those that match a text.',
     inputSchema: { text: z.string().optional() },
