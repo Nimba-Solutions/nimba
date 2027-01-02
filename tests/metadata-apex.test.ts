@@ -89,6 +89,20 @@ it('handles triggers and resolves literal query locators without recording dynam
   expect(JSON.stringify(evidence)).not.toMatch(/Private|Hidden|Sensitive|value|params/)
 })
 
+it('traces typed map values through DML and indexing without guessing user-defined values methods', () => {
+  const evidence = apex(`class Example {
+    void save(Map<Id, Account> changes, System.Map<Id, Shift__c> shifts, Provider custom) {
+      update changes.values();
+      Database.insert(shifts.values(), false);
+      changes.values()[0].Name = 'new';
+      update custom.values();
+    }
+  }`)
+  expect(evidence.filter(e => e.kind === 'writes' && e.targetType === 'CustomObject')
+    .map(e => [e.line, e.reference])).toEqual([[3, 'Account'], [4, 'Shift__c'], [5, 'Account']])
+  expect(evidence).toContainEqual({ kind: 'writes', line: 5, reference: 'Account.Name', targetType: 'CustomField' })
+})
+
 it('preserves fragment evidence while marking a failed compilation unit incomplete', () => {
   const [fragment] = parse('classes/Fragment.cls', "Helper.run(); Database.query('private payload');")
   expect(fragment?.incomplete).toBe(true)

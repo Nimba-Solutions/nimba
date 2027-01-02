@@ -12,8 +12,13 @@ function resolve(node: Expr, scope: Bindings): string | undefined {
   const a = scope.api
   if (node instanceof a.NewExpressionContext) return node.creator().createdName()?.getText()
   if (node instanceof a.ArrayExpressionContext) return element(resolve(node.expression(0), scope))
-  if (node instanceof a.DotExpressionContext && node.dotMethodCall()?.anyId().getText().toLowerCase() === 'get') {
-    return element(resolve(node.expression(), scope))
+  if (node instanceof a.DotExpressionContext && node.dotMethodCall()) {
+    const method = node.dotMethodCall().anyId().getText().toLowerCase()
+    if (method === 'get') return element(resolve(node.expression(), scope))
+    if (method === 'values' && !node.dotMethodCall().expressionList()) {
+      const map = resolve(node.expression(), scope)?.match(/^(?:System\.)?Map<[^,>]+,(\w+)>$/i)
+      if (map) return 'List<' + map[1] + '>'
+    }
   }
   const text = node.getText()
   if (/^Trigger\.(?:new|old)(?:Map)?$/i.test(text)) return scope.trigger
