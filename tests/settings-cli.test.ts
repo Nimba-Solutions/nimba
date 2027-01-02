@@ -16,6 +16,8 @@ const snapshot: ReturnType<typeof settings> = {
     plugins: { value: 'allow', source: 'default', ignored: [], description: 'Plugin activation' },
     apex: { value: 'allow', source: 'default', ignored: [], description: 'Anonymous Apex' },
     modelData: { value: 'allow', source: 'default', ignored: [], description: 'Model requests' },
+    metadataCache: { value: 'allow', source: 'default', ignored: [], description: 'Metadata cache' },
+    embeddingModel: { value: null, source: 'default', ignored: [], description: 'Embedding model' },
     maxRequests: { value: null, source: 'default', ignored: [], description: 'Request limit' },
     model: { value: { provider: 'openai', model: 'gpt-4.1-mini' }, source: 'default', ignored: [], description: 'Model selection' },
   },

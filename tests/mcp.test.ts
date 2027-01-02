@@ -131,6 +131,9 @@ it('shares saved metadata between CLI and MCP without a Salesforce login or nimb
   const impact = await call('metadata_impact', { name: 'QuoteBuilder' })
   expect(JSON.parse(impact.text)).toEqual(JSON.parse(cli.stdout))
   expect(JSON.parse(impact.text).items[0].name).toBe('QuoteService')
+  const cycles = await call('metadata_cycles')
+  expect(JSON.parse(cycles.text)).toMatchObject({ scope: 'package-cycles', cycles: [] })
+  expect((await call('metadata_history', { name: 'QuoteBuilder' })).isError).toBe(true)
   const planner = await connect({ env, plan: true })
   expect((await planner.client.listTools()).tools.map(t => t.name)).not.toContain('search_metadata')
 }, 60000)
@@ -198,7 +201,7 @@ it('lists and describes the project as nimba.yml stands at each call', async () 
   await yaml('flows: { hello: { description: Say hello, steps: { 1: { task: command, options: { command: echo hi } } } } }')
   const { client, call } = await connect()
   expect((await client.listTools()).tools.map(({ name }) => name).sort()).toEqual([
-    'cancel_run', 'describe', 'feedback', 'list_actions', 'list_jobs', 'list_runs', 'list_settings', 'list_turns', 'list_writes', 'metadata_impact', 'query_org', 'resume_job', 'retry_run', 'review_run', 'run_action', 'run_flow', 'run_status', 'run_task', 'search', 'search_metadata', 'start_run', 'stop_run', 'watch_run',
+    'cancel_run', 'describe', 'feedback', 'list_actions', 'list_jobs', 'list_runs', 'list_settings', 'list_turns', 'list_writes', 'metadata_cycles', 'metadata_history', 'metadata_impact', 'query_org', 'resume_job', 'retry_run', 'review_run', 'run_action', 'run_flow', 'run_status', 'run_task', 'search', 'search_metadata', 'start_run', 'stop_run', 'watch_run',
   ])
   expect(JSON.parse((await call('search', { text: 'HELLO' })).text)).toEqual({ flows: [{ name: 'hello', description: 'Say hello' }], tasks: [] })
   expect(JSON.parse((await call('describe', { name: 'query' })).text).task.options.query).toMatchObject({ required: true })

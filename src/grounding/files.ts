@@ -17,7 +17,7 @@ const excluded = /^\.|^(?:node_modules|namedCredentials|externalCredentials|auth
 const credentialFile = /^(?:secrets?|credentials?|passwords?|sfdxAuthUrl|auth)(?:$|\.(?:json|ya?ml|txt|env|xml)$)/i
 const privateXml = /<(?:\w+:)?(?:password|privateKey|consumerSecret|clientSecret|accessToken|refreshToken|apiKey|secret)\b/i
 
-function packagePath(path: string) {
+export function packagePath(path: string) {
   const parts = path.replaceAll('\\', '/').replace(/^\.\//, '').replace(/\/$/, '').split('/')
   if (path === '.' || path === './' || path === '.\\') return ''
   if (parts.some(part => !part || unsafe.test(part) || excluded.test(part) || credentialFile.test(part) || sensitiveSource(part))) throw invalidProject()
@@ -65,16 +65,22 @@ async function text(file: string, stat: BigIntStats, limit: number, prior?: Snap
   } finally { await handle.close() }
 }
 
-async function configuration(root: string) {
-  const config = join(root, 'sfdx-project.json')
-  const raw = await text(config, await lstat(config, { bigint: true }), megabyte)
+export async function readManifest(directory: string) {
+  if (!(await lstat(resolve(directory))).isDirectory()) throw invalidProject()
+  const config = join(await realpath(directory), 'sfdx-project.json')
+  const raw: unknown = JSON.parse(await text(config, await lstat(config, { bigint: true }), megabyte))
   const packages = new Map<string, string>()
-  for (const entry of manifest.parse(JSON.parse(raw)).packageDirectories) {
+  for (const entry of manifest.parse(raw).packageDirectories) {
     const path = packagePath(entry.path)
     const name = entry.package ?? (path || '.')
     if (packages.has(path) || sensitiveSource(name) || /[\p{Cc}\p{Cf}]/u.test(name)) throw invalidProject()
     packages.set(path, name)
   }
+  return { packages, raw }
+}
+
+async function configuration(root: string) {
+  const { packages } = await readManifest(root)
   const file = join(root, '.forceignore')
   const info = await lstat(file, { bigint: true }).catch(error => {
     if (error.code !== 'ENOENT') throw error

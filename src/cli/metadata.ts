@@ -8,35 +8,58 @@ type Flags = { json?: boolean; org?: string; depth?: string; limit?: string }
 function summary(item: MetadataItem): [string, string] {
   const { orgField, package: owner, label, dataType, via, ambiguous } = item
   const details = [item.type, owner, label, dataType, via && (ambiguous ? 'possible use of ' : 'uses ') + via]
+  if (item.similarity !== undefined) details.push('similarity ' + item.similarity.toFixed(3))
   if (orgField === null) details.push('not visible in org')
   if (orgField) details.push(owner ? 'org · ' + orgField.label + ' · ' + orgField.dataType : 'org only')
   return [item.name, [details.filter(Boolean).join(' · '), ...item.paths, item.description].filter(Boolean).join('\n')]
 }
 
-async function run(key: { name: string } | { query: string }, { json, limit, depth, ...flags }: Flags) {
+function render(result: MetadataResult) {
+  if (result.scope === 'package-cycles') {
+    if (!result.cycles.length) return print('No package cycles found in declared dependencies or resolved references.')
+    for (const { packages, edges } of result.cycles) {
+      heading(packages.join(' · '))
+      table(edges.map(edge => [edge.from + ' → ' + edge.to, edge.kind + ' · ' + edge.reference + '\n' + edge.path]))
+    }
+    return
+  }
+  if (result.scope === 'git-history') {
+    if (!result.commits.length) return print('No commits found for the current source paths.')
+    table(result.commits.map(commit => [commit.id.slice(0, 10), commit.date.slice(0, 10) + ' · ' + commit.subject]))
+    return
+  }
+  if (result.target) heading('Potential references to ' + result.target.name + ' · ' + result.target.package)
+  else if (result.org) heading('Project and visible fields in ' + result.org)
+  if (result.items.length) table(result.items.map(summary))
+  else print(result.target ? 'No static references found.' : 'No matching metadata found.')
+}
+
+async function run(key: { name: string } | { query: string } | { cycles: true } | { history: string }, { json, limit, depth, ...flags }: Flags) {
   const request = metadataRequest.parse({ ...key, ...flags, ...limit && { limit: Number(limit) }, ...depth && { depth: Number(depth) } })
   const result = await invoke<MetadataResult>(process.cwd(), { kind: 'metadata', request }, runOptions(flags.org))
   if (json) return printJson(result)
-  if (result.target) {
-    heading('Potential references to ' + result.target.name + ' · ' + result.target.package)
-  } else if (result.org) heading('Project and visible fields in ' + result.org)
-  if (result.items.length) table(result.items.map(summary))
-  else print(result.target ? 'No static references found.' : 'No matching metadata found.')
+  render(result)
   if (result.truncated) warn('More matches exist. Narrow the search or increase --limit.')
 }
 
 export function metadataCommands(program: Command) {
   const group = program.command('metadata').description('Search Salesforce metadata and trace references.')
   const search = group.command('search <query>').description('Find components in saved project files.')
+    .option('--semantic', 'Rank local components with the configured Ollama embedding model.')
     .option('--object <name>', 'Search fields of one object.')
     .option('--org <alias>', 'Include visible org fields for --object.')
     .action((query: string, flags: Flags) => run({ query }, flags))
   const impact = group.command('impact <name>').description('Find possible uses of a component in local source.')
     .option('--depth <levels>', 'Follow up to 10 levels of references. Defaults to one.')
     .action((name: string, flags: Flags) => run({ name }, flags))
-  for (const cmd of [search, impact]) cmd
+  const history = group.command('history <name>').description('Show Git commits touching the current source paths.')
+    .action((history: string, flags: Flags) => run({ history }, flags))
+  const cycles = group.command('cycles').description('Find circular package dependencies and show the references behind them.')
+    .action((flags: Flags) => run({ cycles: true }, flags))
+  for (const cmd of [search, impact, history]) cmd
     .option('--type <type>', 'Filter by Metadata API type.')
     .option('--package <name>', 'Select the owning package.')
+  for (const cmd of [search, impact, history, cycles]) cmd
     .option('--limit <count>', 'Return up to 100 results. Defaults to 10.')
     .option('--json', 'Print JSON.')
 }

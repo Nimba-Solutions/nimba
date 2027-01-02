@@ -1,6 +1,14 @@
 # Run logs and automatic fixes
 
 
+## Local metadata
+
+By default, metadata commands save a separate index for each checkout under `~/.nimba/metadata`. It can contain paths, content hashes, component names, types, labels, descriptions and references. Treat these files as private project data. Full source files, org responses, Git history and embedding vectors stay out of the saved index.
+
+Run `nimba settings set metadataCache deny` to stop reading and writing the index for this project. Add `--user` to apply the restriction across projects. The setting leaves existing files in place. To clear all saved indexes, stop active project daemons and remove the JSON files under `~/.nimba/metadata`. Nimba can rebuild them from source.
+
+[Semantic search](metadata.md#search-by-meaning) sends selected metadata to a local embedding service only when requested. Set `modelData` to `deny` to block both embeddings and automatic fix requests.
+
 ## Share a diagnostic summary
 
 `nimba error info` shows the last recorded command and its stack trace locally. Nimba filters known credentials, but messages and traces can still contain names, paths and business data. The next logged command replaces `~/.nimba/logs/last-run.json`. Delete that file to clear the saved log.

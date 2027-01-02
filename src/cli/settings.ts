@@ -12,6 +12,7 @@ const field = z.string().min(1).refine(text => !controls.test(text))
 const route = z.strictObject({ provider: field, model: field, endpoint: field.optional() })
 
 function parse(name: string, value: string) {
+  if (name === 'embeddingModel') return value
   if (name === 'maxRequests') {
     if (/^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value))) return Number(value)
     throw new NimbaError('INVALID_SETTING', 'Set maxRequests to a positive integer.')
@@ -40,7 +41,7 @@ function show(snapshot: Snapshot, name: string | undefined, options: Options) {
   const clean = (text: string) => text.replace(new RegExp(controls, 'gu'), '�')
   const rows: [string, string][] = []
   for (const [key, entry] of entries) {
-    const value = entry.value === null ? 'Built-in limit only'
+    const value = entry.value === null ? key === 'embeddingModel' ? 'Not configured' : 'Built-in limit only'
       : typeof entry.value === 'string' ? entry.value : JSON.stringify(entry.value)
     const lines = [value + ' · ' + entry.source, entry.description, ...entry.ignored.map(reason => 'Ignored · ' + reason)]
     rows.push([clean(key), lines.map(clean).join('\n')])
@@ -74,7 +75,7 @@ export function settingsCommands(program: Command) {
     .option('--revision <revision>', 'require this revision of the selected settings')
     .option('--preview', 'show the result without saving')
     .option('--json', 'print JSON')
-  edit('set <name> <value>').description('Choose allow or deny. Supply model as JSON and maxRequests as a positive integer.')
+  edit('set <name> <value>').description('Choose allow or deny. Use a local model name for embeddingModel, JSON for model and an integer for maxRequests.')
     .action(change)
   edit('reset <name>').description('Remove the setting from the selected scope.')
     .action((name: string, options: Options) => change(name, null, options))

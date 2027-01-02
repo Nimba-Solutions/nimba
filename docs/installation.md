@@ -5,7 +5,7 @@ Use Node.js 22.18 or later and npm. Choose either the direct install below or [v
 ## Direct install
 
 ```sh
-npm install -g --ignore-scripts https://github.com/Nimba-Solutions/nimba/releases/download/v0.0.4/nimba-0.0.4.tgz
+npm install -g --ignore-scripts https://github.com/Nimba-Solutions/nimba/releases/download/v0.0.5/nimba-0.0.5.tgz
 nimba --version
 ```
 
@@ -27,16 +27,16 @@ gh auth status --hostname github.com
 node scripts/install.mjs check
 ```
 
-The installer compares your global npm version of Nimba with the highest stable or beta version among the first 100 releases. It skips drafts and releases without a matching package. To inspect one version, add `--version 0.0.4`.
+The installer compares your global npm version of Nimba with the highest stable or beta version among the first 100 releases. It skips drafts and releases without a matching package. To inspect one version, add `--version 0.0.5`.
 
 Confirm the expected SHA-256 digest with the release maintainer before installing. A checksum from the same source as the archive cannot independently establish who published it.
 
 ### Install
 
-Replace `DIGEST` with the verified 64-character SHA-256 from the [v0.0.4 release](https://github.com/Nimba-Solutions/nimba/releases/tag/v0.0.4). For another release, change both the version and digest.
+Replace `DIGEST` with the verified 64-character SHA-256 from the [v0.0.5 release](https://github.com/Nimba-Solutions/nimba/releases/tag/v0.0.5). For another release, change both the version and digest.
 
 ```sh
-node scripts/install.mjs install --version 0.0.4 --sha256 DIGEST --preview
+node scripts/install.mjs install --version 0.0.5 --sha256 DIGEST --preview
 ```
 
 Preview reads your global installation without downloading the package. Remove `--preview` to install. The installer downloads `nimba-<version>.tgz` into a temporary folder, checks its digest, package name and version, then runs npm with lifecycle scripts disabled. npm resolves dependencies separately. The archive checksum covers only the release package.
