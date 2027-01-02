@@ -29,6 +29,7 @@
     "preview": "npm run build && node -e \"require('node:fs').mkdirSync('.nimba/preview', { recursive: true })\" && npm pack --silent --pack-destination .nimba/preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "benchmark:apex": "node tests/benchmark-apex.mjs",
     "benchmark:dependencies": "node tests/benchmark-dependencies.mjs",
     "benchmark:source-links": "node tests/benchmark-source-links.mjs",
     "benchmark:metadata": "vitest run tests/metadata-ranking.test.ts --reporter=verbose --silent=false",
