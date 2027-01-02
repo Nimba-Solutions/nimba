@@ -1,4 +1,4 @@
-import { searchSources } from '@db-lyon/flowkit'
+import { searchSources, type Logger } from '@db-lyon/flowkit'
 import { NimbaError } from '../errors.js'
 import { throwIfCancelled } from '../salesforce/guards.js'
 import type { Org } from '../salesforce/org.js'
@@ -7,13 +7,15 @@ import { sourceFiles } from './files.js'
 import { supported } from './parse.js'
 import { indexed, type Member } from './cache.js'
 import { impact, target } from './impact.js'
-import { history, semantic } from './context.js'
+import { semantic } from './semantic.js'
+import { descriptions } from './ranking.js'
+import { history } from './context.js'
 import { cycles } from './cycles.js'
 import { checkScope, type Entry, type MetadataRequest, type MetadataItem, type MetadataResult } from './query.js'
 
 function merge(source: Member[], packages: Map<string, string>) {
   const entries = new Map<string, Entry>()
-  for (const { path, type, name, label, description, dataType, references } of source) {
+  for (const { path, type, name, label, description, help, dataType, references } of source) {
     const owner = packages.get(path)!
     const key = JSON.stringify([owner, type, name])
     let entry = entries.get(key)
@@ -25,6 +27,7 @@ function merge(source: Member[], packages: Map<string, string>) {
     item.paths.push(path)
     if (label) item.label = redact(label).slice(0, 200)
     if (description) item.description = redact(description).slice(0, 500)
+    if (help) item.help = redact(help).slice(0, 300)
     if (dataType) item.dataType = dataType
     for (const ref of references) {
       if (!entry.references.has(ref)) entry.referencePaths?.set(ref, path)
@@ -51,12 +54,12 @@ async function compare(items: MetadataItem[], org: Org, object: string) {
 }
 
 function fields(item: MetadataItem) {
-  return [item.name, item.label ?? '', item.description ?? '', item.package ?? '', item.type,
+  return [item.name, item.label ?? '', item.description ?? '', item.help ?? '', item.package ?? '', item.type,
     item.dataType ?? '', item.orgField?.label ?? '', item.orgField?.dataType ?? '']
 }
 
-export function metadata<T extends MetadataRequest>(directory: string, request: T, org?: Org, signal?: AbortSignal): Promise<MetadataResult<T>>
-export async function metadata(directory: string, request: MetadataRequest, org?: Org, signal?: AbortSignal): Promise<MetadataResult> {
+export function metadata<T extends MetadataRequest>(directory: string, request: T, org?: Org, signal?: AbortSignal, logger?: Logger): Promise<MetadataResult<T>>
+export async function metadata(directory: string, request: MetadataRequest, org?: Org, signal?: AbortSignal, logger?: Logger): Promise<MetadataResult> {
   checkScope(request)
   const { files, packages } = await sourceFiles(directory, supported, signal)
   const entries = merge(await indexed(directory, files), packages)
@@ -68,7 +71,8 @@ export async function metadata(directory: string, request: MetadataRequest, org?
   }
   if ('name' in request) return impact(entries, request)
   const { object, type, limit = 10 } = request
-  const items = entries.map(entry => entry.item).filter(item => !object ||
+  const source = entries.map(entry => entry.item)
+  const items = source.filter(item => !object ||
     item.type === 'CustomField' && item.name.toLowerCase().startsWith(object.toLowerCase() + '.'))
   if (request.org) {
     if (!org || !object) throw new NimbaError('METADATA_ORG', 'Connect the selected org before comparing fields.')
@@ -76,7 +80,8 @@ export async function metadata(directory: string, request: MetadataRequest, org?
     throwIfCancelled(signal)
   }
   const matches = items.filter(item => (!type || type === item.type) && (!request.package || item.package === request.package))
-  const ranked = request.semantic ? await semantic(directory, matches, request.query, limit + 1, signal)
+  const ranked = request.semantic ? await semantic({ directory, items: matches, query: request.query,
+    limit: limit + 1, logger, signal, describe: descriptions(source) })
     : searchSources(matches, request.query, fields, limit + 1)
   return { scope: request.org ? 'source-and-org-fields' : 'source', org: request.org,
     items: ranked.slice(0, limit), truncated: ranked.length > limit }

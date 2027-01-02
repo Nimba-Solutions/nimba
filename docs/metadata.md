@@ -26,16 +26,22 @@ Review the listed files before changing a component. Static analysis can miss dy
 
 ## Search by meaning
 
-If a keyword search misses related terms, rank local components with an embedding model. Choose a model you have already installed in a trusted local [Ollama](https://docs.ollama.com/api/embed) service. This example uses `embeddinggemma`.
+Use `--semantic` for questions in everyday language. Nimba combines embedding similarity with matches on identifiers, labels, help text, descriptions, object names and package names. Choose a model already installed in a trusted local [Ollama](https://docs.ollama.com/api/embed) service. This example uses `embeddinggemma`.
 
 ```sh
 nimba settings set embeddingModel embeddinggemma
 nimba metadata search "when does the agreement expire" --semantic --object Contract
 ```
 
-The daemon sends the query and component names, labels, descriptions and types to `http://127.0.0.1:11434/api/embed`. Check how your service handles input. Nimba rejects redirects and never downloads a model. Semantic searches exclude org data and cannot use `--org`.
+When similar fields appear on several objects, use `--object` to restrict results to the one you mean. Use `--package` to search a single package. In JSON, `rankScore` determines the result order and `similarity` is the raw cosine similarity. Neither score is a probability.
 
-Each search uses one request for the query and one per batch of up to 32 uncached component descriptions. A `maxRequests` limit of one blocks the first search. Narrow the scope with `--object`, `--type` or `--package` to reduce calls. The daemon reuses document vectors in memory. Restart it after replacing a model under the same name. Higher similarity means a closer match. Even the highest score can be a poor match.
+The daemon checks the installed model at `http://127.0.0.1:11434/api/tags`. It sends your query and selected local metadata to `/api/embed`, including field help text, package names and object labels. Check how your service handles input. Nimba rejects redirects and never downloads a model. Semantic searches exclude org data and cannot use `--org`.
+
+### First search and restarts
+
+On a large project, the first search can take minutes. Progress counts distinct component descriptions. The first embedding request allows up to three minutes for model startup. Later batches allow one minute each. If a client times out, retry the same search from the CLI. Completed batches can be reused.
+
+Each search uses one model request for the query and one per batch of up to 32 uncached descriptions. A `maxRequests` limit of one blocks the first search. After a restart the daemon can reuse [saved vectors](privacy.md#local-metadata). Changes to a description or the installed model’s digest invalidate its match. Use `ollama list` to check your model name and `ollama serve` if the local service is stopped.
 
 ## Check package boundaries
 

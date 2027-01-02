@@ -10,11 +10,11 @@ import { redact, sensitiveSource } from '../services/redact.js'
 import { parse, type Component } from './parse.js'
 
 export type Member = Component & { path: string }
-const version = 'salesforce-source-1'
+const version = 'salesforce-source-2'
 const safe = z.string().refine(value => !sensitiveSource(value))
 const schema = z.strictObject({
   type: safe, name: safe, path: z.string(), references: z.array(safe),
-  label: safe.optional(), dataType: safe.optional(), description: safe.optional(),
+  label: safe.optional(), dataType: safe.optional(), description: safe.optional(), help: safe.optional(),
 })
 
 function decode(value: unknown, path: string): Member {
@@ -31,7 +31,7 @@ function members(path: string, content: string): Member[] {
   }
 }
 
-async function snapshot(root: string) {
+export async function snapshot(root: string, kind: 'source' | 'vectors' = 'source') {
   const home = await realpath(homedir())
   const path = relative(root, home)
   if (!isAbsolute(path) && path !== '..' && !path.startsWith('..' + sep)) return
@@ -40,7 +40,7 @@ async function snapshot(root: string) {
     if (error.code !== 'ENOENT') throw error
   })
   if (info && !info.isDirectory()) return
-  return join(parent, 'metadata', createHash('sha256').update(root).digest('hex') + '.json')
+  return join(parent, 'metadata', createHash('sha256').update(root).digest('hex') + (kind === 'vectors' ? '.vectors.json' : '.json'))
 }
 
 function createIndex(root: string) {

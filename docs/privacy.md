@@ -3,9 +3,11 @@
 
 ## Local metadata
 
-By default, metadata commands save a separate index for each checkout under `~/.nimba/metadata`. It can contain paths, content hashes, component names, types, labels, descriptions and references. Treat these files as private project data. Full source files, org responses, Git history and embedding vectors stay out of the saved index.
+By default, metadata commands save a separate index for each checkout under `~/.nimba/metadata`. It can contain paths, content hashes, component names, types, labels, field help text, descriptions and references. Full source files, org responses and Git history stay out of this index.
 
-Run `nimba settings set metadataCache deny` to stop reading and writing the index for this project. Add `--user` to apply the restriction across projects. The setting leaves existing files in place. To clear all saved indexes, stop active project daemons and remove the JSON files under `~/.nimba/metadata`. Nimba can rebuild them from source.
+Semantic search stores document vectors and hashes in a separate `.vectors.json` file. It excludes the query and query vector. Old vectors can remain after you change or delete a file. Only current components appear in search results. Treat both files as private project data.
+
+Run `nimba settings set metadataCache deny` to stop reading and writing both files for this checkout. The daemon can still reuse data in memory. Add `--user` to apply the restriction across projects. The setting leaves existing files in place. To clear all saved indexes, stop active project daemons and remove the JSON files under `~/.nimba/metadata`. Nimba can rebuild them from source.
 
 [Semantic search](metadata.md#search-by-meaning) sends selected metadata to a local embedding service only when requested. Set `modelData` to `deny` to block both embeddings and automatic fix requests.
 

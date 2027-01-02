@@ -34,7 +34,7 @@ export async function dispatch(raw: unknown, ctx: RunContext, cb: InvocationCall
   switch (a.kind) {
     case 'metadata': {
       checkScope(a.request)
-      if (!('org' in a.request && a.request.org)) return metadata(process.cwd(), a.request, undefined, ctx.signal)
+      if (!('org' in a.request && a.request.org)) return metadata(process.cwd(), a.request, undefined, ctx.signal, run.logger)
       const { project, orgs } = await workspace()
       const bridge = await loadBridge(project, run)
       const org = await bridge.connect(await orgs.username(a.request.org, { create: false }))

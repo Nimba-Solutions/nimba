@@ -76,6 +76,7 @@ it('returns redacted Git history for current component paths only', async () => 
 it('uses only local embeddings, counts batches, caches vectors and rejects org enrichment', async () => {
   const inputs: string[][] = []
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (String(url).endsWith('/api/tags')) return Response.json({ models: [{ name: 'example:latest', digest: 'a'.repeat(64) }] })
     expect(String(url)).toBe('http://127.0.0.1:11434/api/embed')
     expect(init.redirect).toBe('error')
     const { input } = JSON.parse(String(init.body))
