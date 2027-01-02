@@ -14,7 +14,11 @@ export function aliases(entries: Entry[]) {
       names.set(key, group)
     }
   }
-  return names
+  return (fact: Entry['evidence'][number]) => {
+    if (fact.kind === 'dynamic') return []
+    const hits = names.get(fact.reference.toLowerCase()) ?? []
+    return fact.targetType ? hits.filter(id => entries[Number(id)]!.item.type === fact.targetType) : hits
+  }
 }
 
 export function target(entries: Entry[], request: { name: string; type?: string; package?: string }): Entry {
@@ -28,11 +32,11 @@ export function target(entries: Entry[], request: { name: string; type?: string;
 
 function links(entry: Entry, names: ReturnType<typeof aliases>) {
   const found = new Map<string, { ambiguous: boolean; path: string }>()
-  for (const ref of entry.references) {
-    const ids = names.get(ref.toLowerCase()) ?? []
+  for (const fact of entry.evidence) {
+    const ids = names(fact)
     for (const id of ids) {
       if (!found.has(id) || (ids.length === 1 && found.get(id)?.ambiguous)) {
-        found.set(id, { ambiguous: ids.length > 1, path: entry.referencePaths?.get(ref) ?? entry.item.paths[0]! })
+        found.set(id, { ambiguous: ids.length > 1, path: fact.path })
       }
     }
   }

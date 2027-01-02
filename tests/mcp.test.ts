@@ -137,6 +137,9 @@ it('shares saved metadata between CLI and MCP without a Salesforce login or nimb
   const impact = await call('metadata_impact', { name: 'QuoteBuilder' })
   expect(JSON.parse(impact.text)).toEqual(JSON.parse(cli.stdout))
   expect(JSON.parse(impact.text).items[0].name).toBe('QuoteService')
+  const graph = await call('metadata_dependencies', { components: ['QuoteBuilder'] })
+  expect(JSON.parse(graph.text)).toMatchObject({ scope: 'dependencies', truncated: false,
+    edges: expect.arrayContaining([expect.objectContaining({ path: 'src/classes/QuoteService.cls', line: 1, resolution: 'resolved' })]) })
   const cycles = await call('metadata_cycles')
   expect(JSON.parse(cycles.text)).toMatchObject({ scope: 'package-cycles', cycles: [] })
   expect((await call('metadata_history', { name: 'QuoteBuilder' })).isError).toBe(true)
@@ -207,7 +210,7 @@ it('lists and describes the project as nimba.yml stands at each call', async () 
   await yaml('flows: { hello: { description: Say hello, steps: { 1: { task: command, options: { command: echo hi } } } } }')
   const { client, call } = await connect()
   expect((await client.listTools()).tools.map(({ name }) => name).sort()).toEqual([
-    'cancel_run', 'describe', 'feedback', 'list_actions', 'list_jobs', 'list_runs', 'list_settings', 'list_turns', 'list_writes', 'metadata_cycles', 'metadata_history', 'metadata_impact', 'query_org', 'resume_job', 'retry_run', 'review_run', 'run_action', 'run_flow', 'run_status', 'run_task', 'search', 'search_metadata', 'start_run', 'stop_run', 'watch_run',
+    'cancel_run', 'describe', 'feedback', 'list_actions', 'list_jobs', 'list_runs', 'list_settings', 'list_turns', 'list_writes', 'metadata_cycles', 'metadata_dependencies', 'metadata_history', 'metadata_impact', 'query_org', 'resume_job', 'retry_run', 'review_run', 'run_action', 'run_flow', 'run_status', 'run_task', 'search', 'search_metadata', 'start_run', 'stop_run', 'watch_run',
   ])
   expect(JSON.parse((await call('search', { text: 'HELLO' })).text)).toEqual({ flows: [{ name: 'hello', description: 'Say hello' }], tasks: [] })
   expect(JSON.parse((await call('describe', { name: 'query' })).text).task.options.query).toMatchObject({ required: true })

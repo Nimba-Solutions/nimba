@@ -81,12 +81,12 @@ function infer(graph: Graph, entries: Entry[], signal?: AbortSignal) {
     const from = entry.item.package
     if (!from || !graph.has(from)) throw invalid()
     const edges = graph.get(from)!
-    for (const reference of entry.references) {
-      const hits = names.get(reference.toLowerCase())
+    for (const fact of entry.evidence) {
+      const { reference, path } = fact
+      const hits = names(fact)
       if (hits?.length !== 1) continue
       const to = entries[Number(hits[0])]!.item.package
       if (!to || from === to || edges.has(to)) continue
-      const path = entry.referencePaths?.get(reference) ?? entry.item.paths[0]
       if (!path) throw invalid()
       edges.set(to, { from, to, kind: 'inferred', path, reference })
     }
@@ -94,11 +94,12 @@ function infer(graph: Graph, entries: Entry[], signal?: AbortSignal) {
 }
 
 // Components are sets. Follow real edges back to the first member before presenting a path.
-function witness(group: string[], graph: Graph, adjacent: Map<string, string[]>): Edge[] {
+export function witness<T extends { from: string; to: string }>(group: string[], graph: Map<string, Map<string, T>>,
+  adjacent: Map<string, string[]>): T[] {
   const members = new Set(group)
   const start = group[0]!
   const pending = [start]
-  const prior = new Map<string, Edge>()
+  const prior = new Map<string, T>()
   for (const from of pending) {
     for (const to of adjacent.get(from)!) {
       if (!members.has(to) || prior.has(to) || (from === to && group.length > 1)) continue

@@ -20,7 +20,7 @@ async function project(packageDirectories: { path: string; package?: string; dep
 function component(owner: string, name: string, ...references: string[]): Entry {
   return {
     item: { package: owner, name, type: name.includes('.') ? 'CustomField' : 'ApexClass', paths: [owner + '/classes/' + name + '.cls'] },
-    references: new Set(references),
+    evidence: references.map(reference => ({ reference, kind: 'calls', line: 1, path: owner + '/classes/' + name + '.cls' })),
   }
 }
 
@@ -59,7 +59,7 @@ it('prefers declarations and identifies the exact source path for an inferred re
   await project([{ path: 'core', dependencies: [{ package: 'ui' }] }, { path: 'ui' }])
   const view = component('ui', 'Widget', 'thing')
   view.item.paths = ['ui/lwc/widget/widget.html', 'ui/lwc/widget/widget.js']
-  view.referencePaths = new Map([['thing', 'ui/lwc/widget/widget.js']])
+  view.evidence[0]!.path = 'ui/lwc/widget/widget.js'
   const result = await cycles(directory, [view, component('core', 'Thing', 'Widget')], 10)
   expect(result.cycles[0]?.edges).toEqual([
     { from: 'core', to: 'ui', kind: 'declared', path: 'sfdx-project.json', reference: 'ui' },
@@ -76,7 +76,7 @@ it('excludes same-package references and ambiguous short field names', async () 
     component('support', 'Contract.Amount__c'),
   ]
   expect((await cycles(directory, items, 10)).cycles).toEqual([])
-  items[0]!.references.add('Account.Amount__c')
+  items[0]!.evidence.push({ reference: 'Account.Amount__c', kind: 'reads', line: 2, path: items[0]!.item.paths[0]! })
   expect((await cycles(directory, items, 10)).cycles[0]?.packages).toEqual(['billing', 'support'])
 })
 

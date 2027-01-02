@@ -1,7 +1,7 @@
 {
   "name": "nimba",
   "license": "MIT",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "private": true,
   "description": "Salesforce automation from tasks and flows in nimba.yml.",
   "type": "module",
@@ -29,6 +29,7 @@
     "preview": "npm run build && node -e \"require('node:fs').mkdirSync('.nimba/preview', { recursive: true })\" && npm pack --silent --pack-destination .nimba/preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "benchmark:dependencies": "node tests/benchmark-dependencies.mjs",
     "benchmark:metadata": "vitest run tests/metadata-ranking.test.ts --reporter=verbose --silent=false",
     "benchmark:metadata:ollama": "vitest run --config tests/metadata-ollama.config.ts --reporter=verbose --silent=false",
     "check": "npm run typecheck && npm run build && npm test",

@@ -10,17 +10,18 @@ import { enrich, impact, target } from './impact.js'
 import { semantic } from './semantic.js'
 import { descriptions } from './ranking.js'
 import { history } from './context.js'
+import { dependencies } from './dependencies.js'
 import { cycles } from './cycles.js'
 import { checkScope, type Entry, type MetadataRequest, type MetadataItem, type MetadataResult } from './query.js'
 
 function merge(source: Member[], packages: Map<string, string>) {
   const entries = new Map<string, Entry>()
-  for (const { path, type, name, label, description, help, dataType, references } of source) {
+  for (const { path, type, name, label, description, help, dataType, evidence } of source) {
     const owner = packages.get(path)!
     const key = JSON.stringify([owner, type, name])
     let entry = entries.get(key)
     if (!entry) {
-      entry = { item: { type, name, package: owner, paths: [] }, references: new Set(), referencePaths: new Map() }
+      entry = { item: { type, name, package: owner, paths: [] }, evidence: [] }
       entries.set(key, entry)
     }
     const item = entry.item
@@ -29,10 +30,8 @@ function merge(source: Member[], packages: Map<string, string>) {
     if (description) item.description = redact(description).slice(0, 500)
     if (help) item.help = redact(help).slice(0, 300)
     if (dataType) item.dataType = dataType
-    for (const ref of references) {
-      if (!entry.references.has(ref)) entry.referencePaths?.set(ref, path)
-      entry.references.add(ref)
-    }
+    if (!evidence) throw new NimbaError('METADATA_EVIDENCE', 'Rebuild the metadata index to trace references.')
+    for (const fact of evidence) entry.evidence.push({ ...fact, path })
   }
   return [...entries.values()]
 }
@@ -62,8 +61,10 @@ export function metadata<T extends MetadataRequest>(directory: string, request: 
 export async function metadata(directory: string, request: MetadataRequest, org?: Org, signal?: AbortSignal, logger?: Logger): Promise<MetadataResult> {
   checkScope(request)
   const { files, packages } = await sourceFiles(directory, supported, signal)
-  const entries = merge(await indexed(directory, files), packages)
+  const members = await indexed(directory, files)
   throwIfCancelled(signal)
+  const entries = merge(members, packages)
+  if ('components' in request) return dependencies(directory, entries, request, signal)
   if ('cycles' in request) return { scope: 'package-cycles', ...await cycles(directory, entries, request.limit ?? 10, signal) }
   if ('history' in request) {
     const entry = target(entries, { name: request.history, type: request.type, package: request.package })

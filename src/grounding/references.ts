@@ -1,80 +1,49 @@
-import { sensitiveSource } from '../services/redact.js'
+import { lineNumbers, mask, type References } from './evidence.js'
+import { apexReferences } from './apex-references.js'
 
-export class References {
-  private readonly names = new Set<string>()
-
-  add(value?: string) {
-    if (!value || !/^[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)?$/.test(value) || sensitiveSource(value)) return
-    if (value.includes('.')) this.names.add(value.slice(0, value.indexOf('.')))
-    this.names.add(value)
-  }
-
-  list(self: string) {
-    return [...this.names].filter(value => value !== self).sort()
-  }
-}
-
-function modulePath(value: string, refs: References) {
-  const match = /^@salesforce\/(schema|apex|label|customPermission|resourceUrl)\/(\w+)(?:\.(\w+))?/.exec(value)
+function modulePath(value: string, refs: References, line: number) {
+  const match = /^@salesforce\/(schema|apex|label|customPermission|resourceUrl)\/(\w+)(?:\.(\w+))?$/.exec(value)
   if (match) {
     const [, kind, name, field] = match
-    refs.add(kind === 'schema' && field ? name + '.' + field : kind === 'label' ? field : name)
-  } else if (/^c\/\w+$/.test(value)) refs.add(value.slice(2))
+    if (kind === 'schema') refs.add(field ? name + '.' + field : name, 'schema', line, field ? 'CustomField' : 'CustomObject')
+    else if (kind === 'apex') refs.add(name, 'calls', line, 'ApexClass')
+    else if (kind === 'customPermission') refs.add(name, 'access', line, 'CustomPermission')
+    else refs.add(kind === 'label' ? field : name, 'ui', line, kind === 'label' ? 'CustomLabel' : 'StaticResource')
+  } else if (/^c\/\w+$/.test(value)) refs.add(value.slice(2), 'ui', line, 'LightningComponentBundle')
 }
 
-// Keep literals out of the index. Only recognized Salesforce imports contribute names.
-function codeOnly(source: string, refs: References, js: boolean) {
+// Mask comments and string literals without moving any offsets or line breaks.
+function codeOnly(source: string, imported?: (value: string, index: number) => void) {
   const ignored = /\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\r\n]*|'(?:\\[\s\S]|[^'\\])*(?:'|$)|"(?:\\[\s\S]|[^"\\])*(?:"|$)|`(?:\\[\s\S]|[^`\\])*(?:`|$)/g
-  return source.replace(ignored, (token: string) => {
-    if (js && /^['"]/.test(token)) modulePath(token.slice(1, -1), refs)
-    return ' '
+  return source.replace(ignored, (token: string, index: number) => {
+    if (imported && /^['"]/.test(token) && /\b(?:from|import)\s*$/.test(source.slice(Math.max(0, index - 80), index))) {
+      imported(token.slice(1, -1), index)
+    }
+    return mask(token)
   })
 }
 
-export function formulaReferences(source: string, refs: References, object?: string) {
-  const code = codeOnly(source, refs, false)
-  for (const [, parent, field] of code.matchAll(/\b(?:(\w+)\.)?(\w+__c)\b/gi)) {
-    const owner = parent ?? object
-    refs.add(owner && !owner.endsWith('__r') ? owner + '.' + field : field)
-  }
-}
-
-function apexReferences(source: string, refs: References) {
-  // Keep SELECT fields qualified even when multiple objects have a field of the same name.
-  const code = source.replace(/\bSELECT\s+([^\[\]]+?)\s+FROM\s+(\w+)/gi,
-    (_, fields: string, object: string) => {
-      refs.add(object)
-      return fields.split(',').map(f => {
-        const field = f.trim()
-        if (!/^\w+__c$/i.test(field)) return field
-        refs.add(object + '.' + field)
-        return ''
-      }).join(',')
-    })
-  const types = new Map<string, string>()
-  for (const [, type, variable] of code.matchAll(/\b([A-Z]\w*)\s+([a-z]\w*)\s*(?=[=;,:)]|$)/g)) {
-    if (type && variable) {
-      types.set(variable, type)
-      refs.add(type)
-    }
-  }
-  for (const [, name] of code.matchAll(/\b(?:new|extends|implements|from|trigger\s+\w+\s+on)\s+(\w+)/gi)) refs.add(name)
-  for (const [, name] of code.matchAll(/\bFlow\.Interview\.(\w+)/gi)) refs.add(name)
-  for (const [, name] of code.matchAll(/\b([A-Z]\w*)\s*\.\s*\w+\s*\(/g)) refs.add(name)
-  for (const [, parent, field] of code.matchAll(/\b(?:(\w+)\s*\.\s*)?(\w+__(?:c|mdt|e|x|b))\b/gi)) {
-    const owner = parent && (types.get(parent) ?? (/^[A-Z]/.test(parent) && !parent.endsWith('__r') ? parent : undefined))
-    refs.add(owner ? owner + '.' + field : field)
+export function formulaReferences(source: string, refs: References, first: number, object?: string) {
+  const code = codeOnly(source)
+  const line = lineNumbers(source, first)
+  for (const match of code.matchAll(/\b(?:(\w+)\.)?(\w+__c)\b/gi)) {
+    const [, parent, field] = match
+    const owner = parent === 'Record' || parent === 'Record__Prior' ? object : parent ?? object
+    refs.add(owner && !owner.endsWith('__r') ? owner + '.' + field : field, 'reads', line(match.index), 'CustomField')
   }
 }
 
 export function sourceReferences(source: string, refs: References, path: string) {
+  const line = lineNumbers(source)
   if (path.endsWith('.html')) {
-    for (const [, tag] of source.replace(/<!--[\s\S]*?(?:-->|$)/g, '').matchAll(/<c-([a-z][\w-]*)\b/g)) {
-      refs.add(tag?.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase()))
+    const template = source.replace(/<!--[\s\S]*?(?:-->|$)/g, mask)
+    for (const match of template.matchAll(/<c-([a-z][\w-]*)\b/g)) {
+      refs.add(match[1]?.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase()), 'ui', line(match.index), 'LightningComponentBundle')
     }
     return
   }
-  const js = /\.[jt]s$/.test(path)
-  const code = codeOnly(source, refs, js)
-  if (!js) apexReferences(code, refs)
+  if (/\.[jt]s$/.test(path)) {
+    const code = codeOnly(source, (value, index) => modulePath(value, refs, line(index)))
+    for (const match of code.matchAll(/\bimport\s*\(/g)) refs.add('import', 'dynamic', line(match.index))
+  } else apexReferences(codeOnly(source), refs, line)
 }

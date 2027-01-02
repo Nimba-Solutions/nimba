@@ -1,7 +1,11 @@
 import { DOMParser, type Element } from '@xmldom/xmldom'
 import { NimbaError } from '../errors.js'
 import { sensitiveSource } from '../services/redact.js'
-import { formulaReferences, References, sourceReferences } from './references.js'
+import { References, type Evidence } from './evidence.js'
+import { sourceReferences } from './references.js'
+import { xmlReferences } from './xml-references.js'
+
+export type { Evidence }
 
 export type Component = {
   type: string
@@ -11,6 +15,7 @@ export type Component = {
   help?: string
   dataType?: string
   references: string[]
+  evidence?: Evidence[]
 }
 
 const formats = new Map([
@@ -52,7 +57,7 @@ function invalid() {
 function documentRoot(content: string, type: string) {
   try {
     if (/<!DOCTYPE/i.test(content)) throw invalid()
-    const parser = new DOMParser({ onError: () => { throw invalid() } })
+    const parser = new DOMParser({ locator: true, onError: () => { throw invalid() } })
     const root = parser.parseFromString(content, 'text/xml').documentElement
     if (root?.localName !== type) throw invalid()
     return root
@@ -66,48 +71,16 @@ function value(node: Element, key: string) {
   return text && !sensitiveSource(text) ? text : undefined
 }
 
-const names = new Set(['object', 'sobjectType', 'objectType', 'referenceTo', 'apexClass', 'flow', 'flowName',
-  'permissionSets', 'customPermission', 'valueSetName', 'recordType', 'className', 'summaryForeignKey',
-  'summarizedField', 'controllingField', 'layout', 'errorDisplayField', 'fieldItem'])
-
-function xmlReferences(root: Element, refs: References, owner?: string) {
-  const start = Array.from(root.children).find(e => e.localName === 'start')
-  const record = start && value(start, 'object')
-  const stack = [{ node: root, object: owner ?? record }]
-  while (stack.length) {
-    const current = stack.pop()!
-    const object = value(current.node, 'object') ?? current.object
-    for (const node of Array.from(current.node.children)) {
-      const key = node.localName!
-      if (current.node === root && root.localName === 'CustomObject' && children.has(key)) continue
-      if (node.children.length) {
-        stack.push({ node, object })
-        continue
-      }
-      const text = node.textContent?.trim()
-      if (!text) continue
-      if (names.has(key)) refs.add(text)
-      if (key === 'field' || key === 'customField') refs.add(object && !text.includes('.') ? object + '.' + text : text)
-      if (key === 'actionName' && value(current.node, 'actionType') === 'apex') refs.add(text)
-      if (key === 'formula' || key === 'expression' || key === 'errorConditionFormula') formulaReferences(text, refs, object)
-      if (key === 'elementReference' || key === 'assignToReference') {
-        const field = /^\$Record(?:__Prior)?\.(\w+)$/.exec(text)?.[1]
-        if (field) refs.add(record ? record + '.' + field : field)
-      }
-    }
-  }
-}
-
 function component(type: string, name: string, root: Element): Component {
   const refs = new References()
-  const owner = name.includes('.') && type !== 'CustomMetadata' ? name.split('.')[0] : undefined
-  refs.add(owner)
-  xmlReferences(root, refs, owner)
+  const owner = Array.from(children.values()).includes(type) ? name.split('.')[0] : undefined
+  refs.add(owner, 'contains', root.lineNumber ?? 1, 'CustomObject')
+  xmlReferences(root, refs, owner, children)
   const label = value(root, 'label') ?? value(root, 'masterLabel')
   const description = value(root, 'description')
   const help = type === 'CustomField' && value(root, 'inlineHelpText')
   const dataType = type === 'CustomField' ? value(root, 'type') : undefined
-  return { type, name, references: refs.list(name), ...label && { label }, ...description && { description },
+  return { type, name, ...refs.result(name), ...label && { label }, ...description && { description },
     ...help && { help }, ...dataType && { dataType } }
 }
 
@@ -118,7 +91,7 @@ export function parse(path: string, content: string): Component[] {
   if (!file.xml) {
     const refs = new References()
     sourceReferences(content, refs, path)
-    return [{ type, name, references: refs.list(name) }]
+    return [{ type, name, ...refs.result(name) }]
   }
   const root = documentRoot(content, type)
   const result = [component(type, name, root)]
