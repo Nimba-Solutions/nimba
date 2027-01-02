@@ -8,18 +8,21 @@ import { NimbaError } from '../errors.js'
 import { metadataSettings } from '../policy.js'
 import { redact, sensitiveSource } from '../services/redact.js'
 import { parse, type Component } from './parse.js'
-import { kinds } from './evidence.js'
+import { kinds, validReference } from './evidence.js'
 import { dynamic } from './apex-references.js'
 
 export type Member = Component & { path: string }
-const version = 'salesforce-source-5'
+const version = 'salesforce-source-7'
 const safe = z.string().refine(value => !sensitiveSource(value))
 const schema = z.strictObject({
   type: safe, name: safe, path: z.string(), references: z.array(safe),
   evidence: z.array(z.strictObject({
-    reference: safe.refine(value => /^[a-zA-Z_]\w*(?:\.\w+){0,2}$/.test(value)), kind: z.enum(kinds),
+    reference: safe, kind: z.enum(kinds), role: z.string().regex(/^[a-zA-Z][a-zA-Z-]{0,39}$/).optional(),
     line: z.int().positive(), targetType: safe.regex(/^\w+$/).optional(),
-  }).refine(entry => entry.kind !== 'dynamic' || dynamic.includes(entry.reference))),
+  }).refine(entry => validReference(entry.reference, entry.targetType) &&
+    (entry.kind !== 'dynamic' || dynamic.includes(entry.reference)))),
+  incomplete: z.boolean().optional(),
+  lookup: z.strictObject({ parent: safe.regex(/^\w+$/), child: safe.regex(/^\w+$/).optional() }).optional(),
   label: safe.optional(), dataType: safe.optional(), description: safe.optional(), help: safe.optional(),
 })
 

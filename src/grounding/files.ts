@@ -106,6 +106,7 @@ type Location = { path: string; name: string }
 async function discover(root: string, supported: (path: string) => boolean, signal?: AbortSignal) {
   const { packages: roots, rules } = await configuration(root).catch(() => { throw invalidProject() })
   const candidates: Location[] = []
+  const unsupported = new Map<string, number>()
   let folders: Location[] = []
   for (const [path, name] of roots) {
     signal?.throwIfAborted()
@@ -127,7 +128,12 @@ async function discover(root: string, supported: (path: string) => boolean, sign
       if (rules.ignores(path + (entry.isDirectory() ? '/' : ''))) continue
       if (entry.isDirectory()) {
         if (!roots.has(path)) folders.push({ path, name })
-      } else if (entry.isFile() && path !== 'sfdx-project.json' && supported(path)) {
+      } else if (entry.isFile() && path !== 'sfdx-project.json') {
+        if (!supported(path)) {
+          const suffix = /\.([a-z][a-z0-9]{0,48})-meta\.xml$/i.exec(entry.name)?.[1]
+          if (suffix) unsupported.set(suffix, 1 + (unsupported.get(suffix) ?? 0))
+          continue
+        }
         if (candidates.length >= 25000) throw scanLimit()
         candidates.push({ path, name })
       }
@@ -139,11 +145,12 @@ async function discover(root: string, supported: (path: string) => boolean, sign
     folders = []
     await parallel(batch, visit)
   }
-  return candidates.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
+  candidates.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
+  return { candidates, unsupported: Object.fromEntries([...unsupported].sort()) }
 }
 
 async function scan(root: string, supported: (path: string) => boolean, signal?: AbortSignal) {
-  const candidates = await discover(root, supported, signal)
+  const { candidates, unsupported } = await discover(root, supported, signal)
   const prior = cache?.root === root ? cache.snapshots : undefined
   const snapshots = new Map<string, Snapshot>()
   let bytes = 0n
@@ -167,7 +174,7 @@ async function scan(root: string, supported: (path: string) => boolean, signal?:
     packages.set(path, name)
   }
   cache = { root, snapshots }
-  return { files, packages }
+  return { files, packages, unsupported, skipped: candidates.length - files.size }
 }
 
 /** Read supported local metadata only. A failed or cancelled scan never returns a partial index. */

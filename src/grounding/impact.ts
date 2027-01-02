@@ -7,6 +7,7 @@ export function aliases(entries: Entry[]) {
   for (const [i, { item }] of entries.entries()) {
     const name = item.name.toLowerCase()
     const keys = [name]
+    if (item.type === 'ReportType' && !name.endsWith('__c')) keys.push(name + '__c')
     if (item.type === 'CustomField' && name.includes('.')) keys.push(name.slice(name.indexOf('.') + 1))
     for (const key of keys) {
       const group = names.get(key) ?? []

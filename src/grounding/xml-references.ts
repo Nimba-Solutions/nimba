@@ -1,13 +1,14 @@
 import type { Element } from '@xmldom/xmldom'
 import type { Evidence, References } from './evidence.js'
 import { formulaReferences } from './references.js'
+import { contextObject, usage, value } from './xml-usage.js'
 
 type Kind = Evidence['kind']
 const targets = new Map([
   ['object', 'CustomObject'], ['sobjectType', 'CustomObject'], ['objectType', 'CustomObject'], ['referenceTo', 'CustomObject'],
   ['apexClass', 'ApexClass'], ['className', 'ApexClass'], ['flow', 'Flow'], ['flowName', 'Flow'],
   ['permissionSets', 'PermissionSet'], ['customPermission', 'CustomPermission'], ['valueSetName', 'GlobalValueSet'],
-  ['recordType', 'RecordType'], ['layout', 'Layout'],
+  ['recordType', 'RecordType'], ['layout', 'Layout'], ['apexPage', 'ApexPage'], ['quickActionName', 'QuickAction'],
 ])
 const fields = new Set(['field', 'customField', 'summaryForeignKey', 'summarizedField', 'controllingField',
   'errorDisplayField', 'queriedFields', 'sortField', 'displayField'])
@@ -18,11 +19,7 @@ const effects = new Map<string, Kind>([
   ['recordDeletes', 'writes'], ['inputAssignments', 'writes'], ['filters', 'reads'],
 ])
 
-function value(node: Element, key: string) {
-  return Array.from(node.children).find(e => e.localName === key)?.textContent?.trim()
-}
-
-type Context = { node: Element; object?: string; kind: Kind }
+type Context = { source: string; node: Element; object?: string; kind: Kind }
 
 function leaf(node: Element, context: Context, refs: References, record?: string) {
   const key = node.localName!
@@ -31,6 +28,7 @@ function leaf(node: Element, context: Context, refs: References, record?: string
   if (!text) return
   const first = node.firstChild?.lineNumber ?? node.lineNumber ?? 1
   const line = first + (raw.match(/^\s*/)?.[0].split('\n').length ?? 1) - 1
+  if (usage(context, key, text, line, refs)) return
   const { kind, object } = context
   const target = targets.get(key)
   if (target) {
@@ -58,7 +56,8 @@ function leaf(node: Element, context: Context, refs: References, record?: string
 export function xmlReferences(root: Element, refs: References, owner: string | undefined, children: ReadonlyMap<string, string>) {
   const start = Array.from(root.children).find(e => e.localName === 'start')
   const record = start && value(start, 'object')
-  const stack: Context[] = [{ node: root, object: owner ?? record, kind: effects.get(root.localName!) ?? 'schema' }]
+  const source = root.localName!
+  const stack: Context[] = [{ source, node: root, object: contextObject(root, owner ?? record), kind: effects.get(source) ?? 'schema' }]
   while (stack.length) {
     const current = stack.pop()!
     current.object = value(current.node, 'object') ?? value(current.node, 'sobjectType') ?? current.object
@@ -66,7 +65,7 @@ export function xmlReferences(root: Element, refs: References, owner: string | u
       const key = node.localName!
       if (current.node === root && root.localName === 'CustomObject' && children.has(key)) continue
       if (node.children.length) {
-        stack.push({ node, object: current.object, kind: effects.get(key) ?? current.kind })
+        stack.push({ source, node, object: current.object, kind: effects.get(key) ?? current.kind })
       } else leaf(node, current, refs, record)
     }
   }

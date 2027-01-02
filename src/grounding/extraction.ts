@@ -6,7 +6,8 @@ import { witness } from './cycles.js'
 import type { Extraction, Graph, Link, Vertex } from './report.js'
 
 const access = new Set(['PermissionSet', 'PermissionSetGroup', 'Profile', 'CustomPermission', 'MutingPermissionSet'])
-const ui = new Set(['Layout', 'FlexiPage', 'CustomTab', 'CustomApplication', 'LightningComponentBundle', 'AuraDefinitionBundle'])
+const ui = new Set(['Layout', 'FlexiPage', 'CustomTab', 'CustomApplication', 'LightningComponentBundle', 'AuraDefinitionBundle',
+  'ApexPage', 'ApexComponent', 'QuickAction', 'Report', 'Dashboard', 'ListView'])
 const custom = /__(?:c|mdt|e|x|b|kav|pc)(?:\.|$)/i
 const standardObject = (node: Vertex) => node.type === 'CustomObject' && !custom.test(node.name)
 const role = (node: Vertex) => access.has(node.type) ? 'access' : ui.has(node.type) ? 'ui' : 'consumers'

@@ -8,7 +8,27 @@ import { heading, print, printJson, runOptions, success, table, warn } from './t
 
 type Flags = {
   depth?: string; direction?: string; type?: string; package?: string; plan?: boolean
-  json?: boolean; html?: string; manifest?: string
+  json?: boolean; html?: string; manifest?: string; org?: string
+}
+
+function scope({ comparison, coverage }: DependencyReport) {
+  if (coverage) {
+    const gaps = Object.entries(coverage.unsupported).map(([type, count]) => type + ' × ' + count)
+    if (gaps.length) warn('Unindexed metadata files · ' + gaps.join(', '))
+    if (coverage.skipped) warn('Skipped by file safety checks · ' + coverage.skipped)
+    for (const path of coverage.fallback) warn('Partial parse · ' + path)
+  }
+  if (comparison) {
+    heading('Org comparison · Starting components checked · ' + comparison.checked.length)
+    for (const [label, group] of [['Both', comparison.matched], ['Local only', comparison.sourceOnly],
+      ['Org only', comparison.orgOnly]] as const) {
+      if (!group.length) continue
+      heading(label + ' · ' + group.length)
+      table(group.map(({ from, to }) => [[from.namespace, from.type, from.name].filter(Boolean).join(' '),
+        '→ ' + [to.namespace, to.type, to.name].filter(Boolean).join(' ')]))
+    }
+    for (const warning of comparison.warnings) warn(warning)
+  }
 }
 
 function display({ nodes, edges, plan }: DependencyReport) {
@@ -29,7 +49,7 @@ function display({ nodes, edges, plan }: DependencyReport) {
   if (!edges.length) return print('No matching static references in the indexed source.')
   table(edges.map(edge => {
     const target = edge.to ? labels.get(edge.to) : edge.reference + ' (' + edge.resolution + ')'
-    return [labels.get(edge.from) + ' → ' + target, edge.kind + ' · ' + edge.path + ':' + edge.line]
+    return [labels.get(edge.from) + ' → ' + target, [edge.kind, edge.role, edge.path + ':' + edge.line].filter(Boolean).join(' · ')]
   }))
 }
 
@@ -44,10 +64,11 @@ async function save(file: string, content: string) {
 async function run(components: string[], { depth, html, manifest, json, plan, ...options }: Flags) {
   const request = metadataRequest.parse({ components, ...options, plan: !!(plan || manifest),
     ...depth !== undefined && { depth: Number(depth) } })
-  const result = await invoke<DependencyReport>(process.cwd(), { kind: 'metadata', request }, runOptions(undefined))
+  const result = await invoke<DependencyReport>(process.cwd(), { kind: 'metadata', request }, runOptions(options.org))
   if (html) await save(html, (await import('./dependency-view.js')).dependencyView(result))
   if (manifest && result.plan) await save(manifest, result.plan.manifest)
   if (json) return printJson(result)
+  scope(result)
   display(result)
   if (html) success('Dependency map · ' + html)
   if (manifest) success('Draft manifest · ' + manifest)
@@ -55,6 +76,7 @@ async function run(components: string[], { depth, html, manifest, json, plan, ..
 
 export function dependencyCommand(group: Command) {
   group.command('dependencies <components...>').description('Trace local API names or project folders ending in /.')
+    .option('--org <alias>', 'Compare direct dependencies with an existing org using the Salesforce beta API for evaluation.')
     .option('--package <name>', 'Select starting components in one package.')
     .option('--type <type>', 'Select starting components of one metadata type.')
     .option('--direction <direction>', 'Trace uses, used-by or both. Defaults to both.')

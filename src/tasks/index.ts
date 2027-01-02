@@ -32,6 +32,7 @@ import { CreatePackage } from './create-package.js'
 import { CreateRelease } from './create-release.js'
 import { DeleteData } from './delete-data.js'
 import { Deploy, DeployBundles } from './deploy.js'
+import { ValidateExtraction } from './validate-extraction.js'
 import { DeployOrgSettings } from './deploy-org-settings.js'
 import { AddIPRanges, AddPermissionSetPermissions, ProfileGrantAllAccess, SetOrgWideDefaults } from './edit-access.js'
 import { SetDuplicateRuleStatus } from './edit-duplicate-rules.js'
@@ -146,6 +147,7 @@ export const builtInTasks = {
   'nimba.DeleteData': DeleteData,
   'nimba.Deploy': Deploy,
   'nimba.DeployBundles': DeployBundles,
+  'nimba.ValidateExtraction': ValidateExtraction,
   'nimba.DescribeMetadataTypes': DescribeMetadataTypes,
   'nimba.DeployOrgSettings': DeployOrgSettings,
   'nimba.DeployMarketingCloudPackage': DeployMarketingCloudPackage,

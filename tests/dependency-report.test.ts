@@ -27,6 +27,35 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
+it('resolves custom parent and child SOQL paths using the lookup definition', async () => {
+  await file('src/objects/Client__c/Client__c.object-meta.xml', '<CustomObject/>')
+  await file('src/objects/Client__c/fields/Level__c.field-meta.xml', '<CustomField/>')
+  await file('src/objects/Order__c/Order__c.object-meta.xml', '<CustomObject/>')
+  await file('src/objects/Order__c/fields/Buyer__c.field-meta.xml',
+    '<CustomField><type>Lookup</type><referenceTo>Client__c</referenceTo><relationshipName>Sales</relationshipName></CustomField>')
+  await file('src/objects/Order__c/fields/Amount__c.field-meta.xml', '<CustomField/>')
+  await file('src/classes/Lookup.cls', `class Lookup {
+    void run() {
+      List<Order__c> orders = [SELECT Buyer__r.Level__c FROM Order__c];
+      List<Client__c> clients = [SELECT Level__c, (SELECT Amount__c FROM Sales__r) FROM Client__c];
+    }
+  }`)
+  const result = await metadata(root, { components: ['Lookup'] })
+  expect(result.edges).toEqual(expect.arrayContaining([
+    expect.objectContaining({ line: 3, reference: 'Client__c.Level__c', resolution: 'resolved' }),
+    expect.objectContaining({ line: 4, reference: 'Order__c.Amount__c', resolution: 'resolved' }),
+    expect.objectContaining({ line: 4, reference: 'Order__c.Buyer__c', role: 'lookup' }),
+  ]))
+  expect(result.edges.some(e => e.reference === 'Client__c.Amount__c')).toBe(false)
+})
+
+it('reports unsupported metadata suffixes without disclosing skipped file names', async () => {
+  await file('src/unknown/PrivateName.customThing-meta.xml', '<CustomThing/>')
+  const result = await metadata(root, { components: ['Orders'] })
+  expect(result.coverage?.unsupported).toEqual({ customThing: 1 })
+  expect(JSON.stringify(result)).not.toContain('PrivateName')
+})
+
 it('separates upstream and downstream traversal without adding siblings', async () => {
   const report = await metadata(root, { components: ['Billing'], depth: 2, package: 'src' })
   expect(report.nodes.map(n => n.name).sort()).toEqual(['Billing', 'Ledger', 'Orders', 'Support'])

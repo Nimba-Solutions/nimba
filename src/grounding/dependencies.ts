@@ -1,11 +1,13 @@
 import { dependentKeys } from '@db-lyon/flowkit'
 import { z } from 'zod'
 import { NimbaError } from '../errors.js'
+import type { Org } from '../salesforce/org.js'
+import { reconcile } from './reconcile.js'
 import { extraction } from './extraction.js'
 import { readManifest } from './files.js'
 import { aliases } from './impact.js'
 import type { Entry, MetadataRequest } from './query.js'
-import type { DependencyReport, Graph, Link, Vertex } from './report.js'
+import type { DependencyReport, Graph, Link, Vertex, ScanCoverage } from './report.js'
 
 type Request = Extract<MetadataRequest, { components: string[] }>
 function graphOf(entries: Entry[], signal?: AbortSignal): Graph {
@@ -71,11 +73,25 @@ async function version(directory: string) {
   return Number(value).toFixed(1)
 }
 
+async function compare(org: Org | undefined, graph: Graph, seeds: string[], request: Request, signal?: AbortSignal) {
+  if (!org) throw new NimbaError('METADATA_ORG', 'Connect the selected org before comparing dependencies.')
+  if (seeds.length > 10) throw new NimbaError('METADATA_SCOPE', 'Select up to ten components for an org comparison.')
+  const { orgDependencies } = await import('./org-dependencies.js')
+  const direction = request.direction ?? 'both'
+  const evidence = await orgDependencies(org, seeds.map(id => graph.nodes[Number(id)]!), direction, signal)
+  return reconcile(graph, evidence, direction, org.namespace)
+}
+
 export async function dependencies(directory: string, entries: Entry[], request: Request,
-  signal?: AbortSignal): Promise<DependencyReport> {
+  coverage: ScanCoverage, org?: Org, signal?: AbortSignal): Promise<DependencyReport> {
   const graph = graphOf(entries, signal)
   const seeds = select(graph.nodes, request)
   const plan = request.plan ? extraction(graph, seeds, await version(directory)) : undefined
+  const comparison = request.org ? await compare(org, graph, seeds, request, signal) : undefined
+  if (plan && comparison?.orgOnly.length) {
+    plan.blockers.push('Review ' + comparison.orgOnly.length + ' org references without a matching local link.')
+  }
+  if (plan && coverage.fallback.length) plan.blockers.push('Review files that could not be fully parsed before relying on this plan.')
   const ids = new Set(seeds)
   if (plan) {
     for (const list of [plan.move, plan.shared, plan.external, plan.consumers, plan.access, plan.ui]) {
@@ -92,7 +108,7 @@ export async function dependencies(directory: string, entries: Entry[], request:
   }
   signal?.throwIfAborted()
   const nodes = graph.nodes.filter(n => ids.has(n.id))
-  const report: DependencyReport = { scope: 'dependencies', seeds, nodes, edges, truncated: false, plan }
+  const report: DependencyReport = { scope: 'dependencies', seeds, nodes, edges, truncated: false, plan, comparison, coverage }
   if (Buffer.byteLength(JSON.stringify(report)) > 6 * 1024 * 1024) {
     throw new NimbaError('METADATA_SIZE', 'Select fewer components to keep the dependency report under 6 MiB.')
   }

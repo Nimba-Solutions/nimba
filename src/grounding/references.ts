@@ -1,5 +1,6 @@
 import { lineNumbers, mask, type References } from './evidence.js'
 import { apexReferences } from './apex-references.js'
+import { apexTree } from './apex-tree.js'
 
 function modulePath(value: string, refs: References, line: number) {
   const match = /^@salesforce\/(schema|apex|label|customPermission|resourceUrl)\/(\w+)(?:\.(\w+))?$/.exec(value)
@@ -45,5 +46,8 @@ export function sourceReferences(source: string, refs: References, path: string)
   if (/\.[jt]s$/.test(path)) {
     const code = codeOnly(source, (value, index) => modulePath(value, refs, line(index)))
     for (const match of code.matchAll(/\bimport\s*\(/g)) refs.add('import', 'dynamic', line(match.index))
-  } else apexReferences(codeOnly(source), refs, line)
+  } else if (!apexTree(source, path.endsWith('.trigger'), refs)) {
+    refs.incomplete = true
+    apexReferences(codeOnly(source), refs, line)
+  }
 }

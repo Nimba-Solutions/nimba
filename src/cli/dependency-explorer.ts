@@ -71,8 +71,9 @@ export function explore(report: DependencyReport, draw: typeof drawMap, controls
     list.replaceChildren()
     for (const edge of edges.slice(start, start + 25)) {
       const row = append('article', list, '')
-      append('small', row, edge.kind + ' · ' + edge.resolution)
+      append('small', row, [edge.kind, edge.role, edge.resolution].filter(Boolean).join(' · '))
       append('strong', row, edge.reference)
+      if (edge.relationshipPath) append('p', row, 'Via ' + edge.relationshipPath)
       append('code', row, edge.path + ':' + edge.line)
       const candidates = edge.candidates ?? []
       for (const id of candidates.slice(0, 5)) {
