@@ -122,7 +122,7 @@ export function explore(report: DependencyReport, draw: typeof drawMap, controls
     fit()
     inspect(undefined, all.length > 0)
   }
-  byId('counts').textContent = report.nodes.length + ' components · ' + report.edges.length + ' references'
+  byId('counts').textContent = 'Components · ' + report.nodes.length + '   References · ' + report.edges.length
   byId('partial').hidden = !report.truncated
   if (!seed) {
     byId('page').textContent = 'No components in this report.'

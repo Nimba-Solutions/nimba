@@ -33,7 +33,7 @@ function scope({ comparison, coverage }: DependencyReport) {
 
 function display({ nodes, edges, plan }: DependencyReport) {
   const labels = new Map(nodes.map(n => [n.id, n.name + ' [' + n.package + ']']))
-  heading(nodes.length + ' components · ' + edges.length + ' references')
+  heading('Components · ' + nodes.length + '   References · ' + edges.length)
   if (plan) {
     const sections = { Move: plan.move, 'Keep shared': plan.shared, 'Other packages': plan.external,
       Consumers: plan.consumers, Access: plan.access, 'User interface': plan.ui }

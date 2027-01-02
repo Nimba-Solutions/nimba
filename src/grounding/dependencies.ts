@@ -89,7 +89,7 @@ export async function dependencies(directory: string, entries: Entry[], request:
   const plan = request.plan ? extraction(graph, seeds, await version(directory)) : undefined
   const comparison = request.org ? await compare(org, graph, seeds, request, signal) : undefined
   if (plan && comparison?.orgOnly.length) {
-    plan.blockers.push('Review ' + comparison.orgOnly.length + ' org references without a matching local link.')
+    plan.blockers.push('Review references found only in the org · ' + comparison.orgOnly.length)
   }
   if (plan && coverage.fallback.length) plan.blockers.push('Review files that could not be fully parsed before relying on this plan.')
   const ids = new Set(seeds)
