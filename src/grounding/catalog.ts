@@ -18,7 +18,7 @@ import { checkScope, type Entry, type MetadataRequest, type MetadataItem, type M
 function merge(source: Member[], packages: Map<string, string>) {
   const expand = relationships(source)
   const entries = new Map<string, Entry>()
-  for (const { path, type, name, label, description, help, dataType, evidence } of source) {
+  for (const { path, type, name, label, description, help, dataType, evidence, inactive } of source) {
     const owner = packages.get(path)!
     const key = JSON.stringify([owner, type, name])
     let entry = entries.get(key)
@@ -27,6 +27,7 @@ function merge(source: Member[], packages: Map<string, string>) {
       entries.set(key, entry)
     }
     const item = entry.item
+    if (inactive) entry.inactive = true
     item.paths.push(path)
     if (label) item.label = redact(label).slice(0, 200)
     if (description) item.description = redact(description).slice(0, 500)

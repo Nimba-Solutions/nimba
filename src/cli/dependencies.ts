@@ -3,7 +3,7 @@ import type { Command } from 'commander'
 import { invoke } from '../daemon/client.js'
 import { NimbaError } from '../errors.js'
 import { metadataRequest } from '../grounding/query.js'
-import type { DependencyReport } from '../grounding/report.js'
+import { orgLabel, type DependencyReport } from '../grounding/report.js'
 import { heading, print, printJson, runOptions, success, table, warn } from './terminal.js'
 
 type Flags = {
@@ -21,11 +21,10 @@ function scope({ comparison, coverage }: DependencyReport) {
   if (comparison) {
     heading('Org comparison · Starting components checked · ' + comparison.checked.length)
     for (const [label, group] of [['Both', comparison.matched], ['Local only', comparison.sourceOnly],
-      ['Org only', comparison.orgOnly]] as const) {
+      ['Org only', comparison.orgOnly], ['Inactive Flow versions', comparison.inactive]] as const) {
       if (!group.length) continue
       heading(label + ' · ' + group.length)
-      table(group.map(({ from, to }) => [[from.namespace, from.type, from.name].filter(Boolean).join(' '),
-        '→ ' + [to.namespace, to.type, to.name].filter(Boolean).join(' ')]))
+      table(group.map(({ from, to }) => [orgLabel(from), '→ ' + orgLabel(to)]))
     }
     for (const warning of comparison.warnings) warn(warning)
   }

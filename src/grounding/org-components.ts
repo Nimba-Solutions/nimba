@@ -56,7 +56,28 @@ const identity = z.object({
   Name: z.string().optional(), DeveloperName: z.string().optional(), EntityDefinition: entity.optional(),
 })
 
+const flowDefinition = z.object({
+  DeveloperName: z.string().regex(identifier), NamespacePrefix: z.string().regex(identifier).nullable(),
+  ActiveVersionId: z.string().regex(componentId).nullable(), LatestVersionId: z.string().regex(componentId).nullable(),
+})
+
+async function flowSeed(org: Org, seed: Vertex, signal?: AbortSignal) {
+  const namespace = org.namespace
+  const rows = await tooling(org, 'SELECT DeveloperName, NamespacePrefix, ActiveVersionId, LatestVersionId FROM FlowDefinition' +
+    ' WHERE DeveloperName = ' + quote(seed.name) + ' AND NamespacePrefix = ' + (namespace ? quote(namespace) : 'null') + ' LIMIT 2', signal)
+  const item = flowDefinition.safeParse(rows[0]).data
+  const id = item?.ActiveVersionId ?? item?.LatestVersionId
+  if (rows.length !== 1 || !id || !item || item.NamespacePrefix !== namespace ||
+    item.DeveloperName.toLowerCase() !== seed.name.toLowerCase()) {
+    return { warning: 'Could not identify a visible version of Flow ' + seed.name + '.' }
+  }
+  const component: OrgComponent = { type: 'Flow', name: item.DeveloperName, ...namespace && { namespace } }
+  return { id, component, note: item.ActiveVersionId ? 'Checked the active version of Flow ' + seed.name + '.'
+    : 'Flow ' + seed.name + ' has no active version. Checked the latest version.' }
+}
+
 export async function resolveSeed(org: Org, seed: Vertex, signal?: AbortSignal) {
+  if (seed.type === 'Flow' && identifier.test(seed.name)) return flowSeed(org, seed, signal)
   const target = selector(seed, org.namespace)
   if (!target) return { warning: `No supported org lookup for ${seed.type} ${seed.name}.` }
   const { type, column, name, namespace, parent } = target
@@ -74,6 +95,32 @@ export async function resolveSeed(org: Org, seed: Vertex, signal?: AbortSignal) 
 }
 
 const field = identity.extend({ DeveloperName: z.string().regex(identifier), EntityDefinition: entity })
+
+const flowVersion = z.object({
+  Id: z.string().regex(componentId), VersionNumber: z.int().positive(),
+  Definition: flowDefinition,
+})
+
+export async function flowNames(org: Org, ids: string[], signal?: AbortSignal) {
+  const names = new Map<string, OrgComponent>()
+  for (let start = 0; start < ids.length; start += 100) {
+    const batch = ids.slice(start, start + 100)
+    const rows = await tooling(org, 'SELECT Id, VersionNumber, Definition.DeveloperName, Definition.NamespacePrefix, ' +
+      'Definition.ActiveVersionId, Definition.LatestVersionId FROM Flow WHERE Id IN (' + quoteAll(batch) + ')', signal)
+    for (const row of rows) {
+      const parsed = flowVersion.safeParse(row).data
+      if (!parsed || !batch.includes(parsed.Id) || names.has(parsed.Id)) {
+        throw new NimbaError('METADATA_ORG_FLOW', 'Salesforce returned an unexpected Flow version. Check access to the selected Flows.')
+      }
+      const { Id, VersionNumber, Definition: definition } = parsed
+      const { DeveloperName, NamespacePrefix: namespace } = definition
+      const active = definition.ActiveVersionId === Id
+      names.set(Id, { type: 'Flow', name: DeveloperName, active, version: VersionNumber,
+        ...namespace && { namespace } })
+    }
+  }
+  return names
+}
 
 /** Dependency rows carry the bare field name. Qualify it only when its ID identifies the object. */
 export async function fieldNames(org: Org, ids: string[], signal?: AbortSignal) {

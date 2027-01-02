@@ -12,7 +12,7 @@ import { kinds, validReference } from './evidence.js'
 import { dynamic } from './apex-references.js'
 
 export type Member = Component & { path: string }
-const version = 'salesforce-source-8'
+const version = 'salesforce-source-10'
 const safe = z.string().refine(value => !sensitiveSource(value))
 const schema = z.strictObject({
   type: safe, name: safe, path: z.string(), references: z.array(safe),
@@ -20,7 +20,9 @@ const schema = z.strictObject({
     reference: safe, kind: z.enum(kinds), role: z.string().regex(/^[a-zA-Z][a-zA-Z-]{0,39}$/).optional(),
     line: z.int().positive(), targetType: safe.regex(/^\w+$/).optional(),
   }).refine(entry => validReference(entry.reference, entry.targetType) &&
-    (entry.kind !== 'dynamic' || dynamic.includes(entry.reference)))),
+    (entry.kind !== 'dynamic' || dynamic.includes(entry.reference) ||
+      (entry.reference === 'lightningFlow' && entry.targetType === 'Flow' && entry.role === 'screen')))),
+  inactive: z.boolean().optional(),
   incomplete: z.boolean().optional(),
   lookup: z.strictObject({ parent: safe.regex(/^\w+$/), child: safe.regex(/^\w+$/).optional() }).optional(),
   label: safe.optional(), dataType: safe.optional(), description: safe.optional(), help: safe.optional(),

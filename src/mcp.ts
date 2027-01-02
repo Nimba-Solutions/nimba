@@ -144,7 +144,7 @@ async function metadataAnswer(request: MetadataRequest, signal: AbortSignal, log
       external: plan?.external.length, consumers: plan?.consumers.length, access: plan?.access.length,
       ui: plan?.ui.length, blockers: plan?.blockers.length, partialFiles: coverage?.fallback.length,
       orgChecked: comparison?.checked.length, matched: comparison?.matched.length,
-      orgOnly: comparison?.orgOnly.length, sourceOnly: comparison?.sourceOnly.length }
+      orgOnly: comparison?.orgOnly.length, sourceOnly: comparison?.sourceOnly.length, inactive: comparison?.inactive.length }
     const names = new Map(nodes.map(n => [n.id, n.name]))
     const summary = { scope: result.scope, truncated: true, totals, seeds: seeds.slice(0, 20).map(id => names.get(id)),
       blockers: plan?.blockers.slice(0, 5).map(message => message.slice(0, 500)),

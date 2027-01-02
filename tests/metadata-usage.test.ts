@@ -1,6 +1,43 @@
 import { expect, it } from 'vitest'
 import { parse, supported } from '../src/grounding/parse.js'
 
+it('identifies Flow launch buttons, screen components and actions without matching external URLs or arbitrary strings', () => {
+  const link = '<fullName>Launch</fullName><url>/flow/Start_Shift?recordId={!Account.Id}</url>'
+  const [button] = parse('objects/Account/webLinks/Launch.webLink-meta.xml', '<WebLink>' + link + '</WebLink>')
+  const [, nested] = parse('objects/Account.object', '<CustomObject><webLinks>' + link + '</webLinks></CustomObject>')
+  expect(nested).toEqual(button)
+  expect(button?.name).toBe('Account.Launch')
+  expect(button?.references).toEqual(['Account', 'Start_Shift'])
+  const [external] = parse('objects/Account/webLinks/Launch.webLink-meta.xml',
+    '<WebLink><url>https://example.com/flow/Wrong</url></WebLink>')
+  expect(external?.references).toEqual(['Account'])
+  const instance = (name: string, flow: string) => `<componentInstance><componentName>${name}</componentName>
+    <componentInstanceProperties><name>flowName</name><value>${flow}</value></componentInstanceProperties></componentInstance>`
+  const [page] = parse('flexipages/Home.flexipage-meta.xml', '<FlexiPage>' +
+    instance('flowruntime:interview', 'Start_Shift') + instance('c:other', 'Wrong') + '</FlexiPage>')
+  expect(page?.references).toContain('Start_Shift')
+  expect(page?.references).not.toContain('Wrong')
+  const [flow] = parse('flows/Runner.flow-meta.xml',
+    '<Flow><actionCalls><actionName>Start_Shift</actionName><actionType>flow</actionType></actionCalls></Flow>')
+  expect(flow?.references).toEqual(['Start_Shift'])
+})
+
+it('traces nested Lightning Flow components, distinguishing static names from bindings and comments', () => {
+  const [item] = parse('lwc/screen/screen.html', `<template>
+    <!-- <lightning-flow flow-api-name="Ignored"></lightning-flow> -->
+    <template lwc:if={visible}>
+      <lightning-flow
+        flow-api-name="Start_Shift"></lightning-flow>
+      <lightning-flow flow-api-name={chosen}></lightning-flow>
+      <c-summary-card title="<c-ignore>"></c-summary-card>
+    </template></template>`)
+  expect(item?.references).toEqual(['Start_Shift', 'summaryCard'])
+  expect(item?.evidence).toEqual(expect.arrayContaining([
+    expect.objectContaining({ kind: 'calls', line: 5, reference: 'Start_Shift', targetType: 'Flow' }),
+    expect.objectContaining({ kind: 'dynamic', line: 6, targetType: 'Flow' }),
+  ]))
+})
+
 it('distinguishes scoped list view columns and filter operands in DX and combined objects', () => {
   const content = `<fullName>Open</fullName>
 <columns>Shift__c</columns>

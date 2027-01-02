@@ -51,11 +51,12 @@ export type MetadataItem = {
   label?: string; description?: string; help?: string; dataType?: string
   orgField?: { name: string; label: string; dataType: string } | null
   via?: string
+  activation?: { operation: string; object: string; path: string; line: number }
   ambiguous?: boolean
   similarity?: number
   rankScore?: number
 }
-export type Entry = { item: MetadataItem; evidence: (Evidence & { path: string })[] }
+export type Entry = { item: MetadataItem; evidence: (Evidence & { path: string })[]; inactive?: boolean }
 export type Matches = {
   scope: 'source' | 'source-and-org-fields' | 'static-references'
   org?: string

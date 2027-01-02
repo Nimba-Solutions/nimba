@@ -1,3 +1,4 @@
+import { parseFragment } from 'parse5'
 import { lineNumbers, mask, type References } from './evidence.js'
 import { apexReferences } from './apex-references.js'
 import { apexTree } from './apex-tree.js'
@@ -34,14 +35,32 @@ export function formulaReferences(source: string, refs: References, first: numbe
   }
 }
 
+function templateReferences(source: string, refs: References) {
+  const stack = parseFragment(source, { sourceCodeLocationInfo: true }).childNodes.slice().reverse()
+  while (stack.length) {
+    const node = stack.pop()!
+    if (!('tagName' in node)) continue
+    const children = 'content' in node ? node.content.childNodes : node.childNodes
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]!)
+    const location = node.sourceCodeLocation
+    if (!location) continue
+    if (/^c-[a-z][\w-]*$/.test(node.tagName)) {
+      const name = node.tagName.slice(2).replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())
+      refs.add(name, 'ui', location.startLine, 'LightningComponentBundle')
+    }
+    if (node.tagName !== 'lightning-flow') continue
+    const attr = node.attrs.find(item => item.name === 'flow-api-name')
+    if (!attr) continue
+    const line = location.attrs?.[attr.name]?.startLine ?? location.startLine
+    if (/^\w+$/.test(attr.value)) refs.add(attr.value, 'calls', line, 'Flow', 'screen')
+    else refs.add('lightningFlow', 'dynamic', line, 'Flow', 'screen')
+  }
+}
+
 export function sourceReferences(source: string, refs: References, path: string) {
   const line = lineNumbers(source)
   if (path.endsWith('.html')) {
-    const template = source.replace(/<!--[\s\S]*?(?:-->|$)/g, mask)
-    for (const match of template.matchAll(/<c-([a-z][\w-]*)\b/g)) {
-      refs.add(match[1]?.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase()), 'ui', line(match.index), 'LightningComponentBundle')
-    }
-    return
+    return templateReferences(source, refs)
   }
   if (/\.[jt]s$/.test(path)) {
     const code = codeOnly(source, (value, index) => modulePath(value, refs, line(index)))

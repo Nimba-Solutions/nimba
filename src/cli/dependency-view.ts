@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { DependencyReport } from '../grounding/report.js'
+import { orgLabel, type DependencyReport, type OrgComponent } from '../grounding/report.js'
 import { connections, explore } from './dependency-explorer.js'
 import { directory } from './dependency-directory.js'
 import { drawMap, viewport } from './dependency-map.js'
@@ -10,7 +10,7 @@ export function dependencyView(result: DependencyReport): string {
   const data = JSON.stringify(result, (key, value) => key === 'manifest' ? undefined : value).replaceAll('<', '\\u003c')
   const modules = [drawMap, viewport, connections, directory]
   const script = 'const report = JSON.parse(document.getElementById("data").textContent);(' +
-    explore + ')(report,' + modules.join(',') + ');(' + inspection + ')(report)'
+    explore + ')(report,' + modules.join(',') + ');(' + inspection + ')(report,' + orgLabel + ')'
   const hash = createHash('sha256').update(script.replace(/\r\n?/g, '\n')).digest('base64')
   return `<!doctype html>
 <html lang="en">
@@ -87,7 +87,7 @@ export function dependencyView(result: DependencyReport): string {
 </html>`
 }
 
-function inspection({ coverage, comparison }: DependencyReport) {
+function inspection({ coverage, comparison }: DependencyReport, orgLabel: (component: OrgComponent) => string) {
   if (!coverage && !comparison) return
   const scan = document.querySelector<HTMLDialogElement>('#scan')!
   function text(parent: HTMLElement, tag: string, content: string) {
@@ -111,13 +111,13 @@ function inspection({ coverage, comparison }: DependencyReport) {
     text(scan, 'h3', 'Starting components checked · ' + comparison.checked.length)
     for (const warning of comparison.warnings) text(scan, 'p', warning)
     for (const [title, group] of [['Org only', comparison.orgOnly], ['Local only', comparison.sourceOnly],
-      ['Both', comparison.matched]] as const) {
+      ['Both', comparison.matched], ['Inactive Flow versions', comparison.inactive]] as const) {
       const section = text(scan, 'details', '')
       text(section, 'summary', title + ' · ' + group.length)
       for (const { from, to } of group) {
         const row = text(section, 'article', '')
-        text(row, 'strong', [from.namespace, from.type, from.name].filter(Boolean).join(' '))
-        text(row, 'p', '→ ' + [to.namespace, to.type, to.name].filter(Boolean).join(' '))
+        text(row, 'strong', orgLabel(from))
+        text(row, 'p', '→ ' + orgLabel(to))
       }
     }
   }

@@ -26,9 +26,9 @@ function resolve(node: Expr, scope: Bindings): string | undefined {
   return /^\w+$/.test(text) ? scope.lookup(node, text) : undefined
 }
 
-function write(expr: Expr | undefined, scope: Bindings, refs: References) {
+function write(expr: Expr | undefined, scope: Bindings, refs: References, operation: string) {
   const type = expr && element(resolve(expr, scope))
-  if (expr && type && !scope.local(type)) refs.add(type, 'writes', expr.start.line, 'CustomObject')
+  if (expr && type && !scope.local(type)) refs.add(type, 'writes', expr.start.line, 'CustomObject', 'dml-' + operation.toLowerCase())
 }
 
 function call(node: Dot, scope: Bindings, refs: References) {
@@ -44,7 +44,7 @@ function call(node: Dot, scope: Bindings, refs: References) {
     return
   }
   if (/^Database$/i.test(text) && /^(?:insert|upsert|update|delete|undelete|merge)$/i.test(name)) {
-    write(first, scope, refs)
+    write(first, scope, refs, name)
     return
   }
   const type = variable ?? (/^[A-Z]\w*$/.test(text) ? text : undefined)
@@ -112,8 +112,8 @@ export function expression(node: Node, scope: Bindings, refs: References) {
   } else if (node instanceof a.CreatorContext) construct(node, scope, refs)
   else if (node instanceof a.InsertStatementContext || node instanceof a.UpdateStatementContext ||
       node instanceof a.DeleteStatementContext || node instanceof a.UndeleteStatementContext || node instanceof a.UpsertStatementContext) {
-    write(node.expression(), scope, refs)
+    write(node.expression(), scope, refs, node.start.text)
   } else if (node instanceof a.MergeStatementContext) {
-    for (const expr of node.expression_list()) write(expr, scope, refs)
+    for (const expr of node.expression_list()) write(expr, scope, refs, 'merge')
   }
 }

@@ -39,6 +39,24 @@ type Leaf = { source: string; node: Element; object?: string }
 export function usage(context: Leaf, key: string, text: string, line: number, refs: References) {
   const { source, node, object } = context
   const parent = node.localName!
+  if (source === 'WebLink' || source === 'webLinks') {
+    if (key === 'url') {
+      const match = /^\/(?:lightning\/)?flow\/([A-Za-z_]\w*)(?:[?#]|$)/i.exec(text)
+      if (match) refs.add(match[1], 'calls', line, 'Flow', 'button')
+    } else if (key === 'page') refs.add(text, 'ui', line, 'ApexPage', 'button')
+    return true
+  }
+  if (source === 'FlexiPage' && parent === 'componentInstanceProperties' && key === 'value' && value(node, 'name') === 'flowName') {
+    const instance = node.parentElement
+    if (instance && value(instance, 'componentName') === 'flowruntime:interview') {
+      refs.add(text, 'calls', line, 'Flow', 'screen')
+    }
+    return true
+  }
+  if (source === 'Flow' && key === 'actionName' && value(node, 'actionType') === 'flow') {
+    refs.add(text, 'calls', line, 'Flow', 'action')
+    return true
+  }
   if (source === 'ListView' || source === 'listViews') {
     if (key === 'columns' || (key === 'field' && parent === 'filters')) {
       refs.add(reportField(text, object), 'reads', line, 'CustomField', key === 'columns' ? 'column' : 'filter')

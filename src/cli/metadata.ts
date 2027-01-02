@@ -8,7 +8,10 @@ type Flags = { json?: boolean; org?: string; depth?: string; limit?: string }
 
 function summary(item: MetadataItem): [string, string] {
   const { orgField, package: owner, label, dataType, via, ambiguous } = item
-  const details = [item.type, owner, label, dataType, via && (ambiguous ? 'possible use of ' : 'uses ') + via]
+  const event = item.activation
+  const reason = event ? `${event.operation} ${event.object} may fire ${via}`
+    : via && (ambiguous ? 'possible use of ' : 'uses ') + via
+  const details = [item.type, owner, label, dataType, reason]
   if (item.rankScore !== undefined) details.push('score ' + item.rankScore.toFixed(3))
   if (item.references) {
     for (const [direction, group] of Object.entries(item.references)) {
@@ -20,7 +23,7 @@ function summary(item: MetadataItem): [string, string] {
   }
   if (orgField === null) details.push('not visible in org')
   if (orgField) details.push(owner ? 'org · ' + orgField.label + ' · ' + orgField.dataType : 'org only')
-  return [item.name, [details.filter(Boolean).join(' · '), ...item.paths, item.description].filter(Boolean).join('\n')]
+  return [item.name, [details.filter(Boolean).join(' · '), ...item.paths.map(path => path === event?.path ? path + ':' + event.line : path), item.description].filter(Boolean).join('\n')]
 }
 
 function render(result: Exclude<MetadataResult, { scope: 'dependencies' }>) {
