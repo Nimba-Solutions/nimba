@@ -37,7 +37,27 @@ Open the HTML file locally. Select a connection to inspect its source path and l
 
 The default traces one level in both directions. Choose `uses` for prerequisites or `used-by` for incoming references. Each direction follows its own chain for up to ten levels. A reference can represent object membership, schema, a call, a read, a write, a permission, a UI dependency or a test. Test references show static use. They do not measure coverage.
 
-Nimba flags ambiguous names, recognized dynamic calls and references without an indexed target. It stops traversal at those points. Inspect the cited code before removing anything. Dynamic queries, nested SOQL, managed packages and ignored files can hide dependencies.
+Nimba parses Apex and inline SOQL, including nested queries. For example, it uses the declared type of a variable to distinguish an Account field from a Contact field with the same name. It follows custom relationships when the project identifies a unique target.
+
+Traversal stops at ambiguous names, recognized dynamic calls and missing targets. Check the cited code and the coverage warnings before removing a component. If Apex parsing fails, Nimba flags the file and scans its text for likely references.
+
+## Compare dependencies with an org
+
+Run this command in a Nimba project with a connected org named `dev`.
+
+```sh
+nimba metadata dependencies RenewalService --org dev --plan --html comparison.html
+```
+
+Select up to ten Apex classes, triggers, custom objects, custom fields or Lightning web components. Nimba checks direct references for each component it can identify in the org. The `--depth` option applies only to local traversal. Open **Org comparison** in the map.
+
+| Result | What to check |
+| --- | --- |
+| Both | The source and org agree on the caller and target. See the local lines for each use. |
+| Local only | Check for undeployed edits or gaps in Salesforce reporting. |
+| Org only | Check for callers outside the checkout or changes made in the org. These references block the proposed extraction until reviewed. |
+
+Salesforce’s [beta dependency query](https://developer.salesforce.com/docs/platform/api-tooling/references/tooling-objects/tooling-metadatacomponentdependency.html) excludes reports. Check the warnings for components Nimba could not match. Neither source can establish that deletion is safe.
 
 ## Preview a package extraction
 
@@ -54,6 +74,18 @@ For example, a renewal job and its helper can move together. A billing service u
 The draft manifest lists the proposed move even when blockers remain. Resolve ambiguous references, inspect dynamic calls and check proposed package cycles before using it. Verify the result in a fresh scratch org. Static analysis alone cannot establish deployability.
 
 Use `--json` for the complete report. Node IDs apply only within that report. Reports larger than 6 MiB require a smaller selection.
+
+### Validate the proposed move
+
+Create a fresh scratch org with the prerequisites the package will have at install time. Include relevant tests in your selection.
+
+```sh
+nimba task run validate_extraction --org dev -o components=RenewalService,RenewalServiceTest
+```
+
+Nimba rebuilds the plan from current source, stages the files under **Move** and checks the converted manifest against that selection. It rejects incomplete files and Lightning web component bundles. Salesforce validates the deployment and runs all local Apex tests without saving changes. The task returns the validation ID and component count.
+
+Review plan warnings separately. A successful check covers only this org and this selection. Package version creation and installation require separate tests.
 
 ## Search by meaning
 
@@ -105,13 +137,13 @@ Org results stay out of the local index. [Salesforce’s hosted Metadata Groundi
 
 In owner mode, Nimba instructs MCP clients to check local metadata before editing Salesforce source. The client decides whether to call `search_metadata`. For local components among the first three results, `uses` lists direct dependencies and `usedBy` lists components that reference them. Each direction includes a total and up to three examples with source paths. An ambiguous name can match several components. Check the cited file before acting on it.
 
-Use `metadata_impact` for deeper checks before renaming or deleting a component. An org comparison requires both `org` and `object`. Review your client’s data policy before sharing names, descriptions and paths.
+Use `metadata_impact` for deeper checks before renaming or deleting a component. To compare fields with `search_metadata`, supply both `org` and `object`. Review your client’s data policy before sharing names, descriptions and paths.
 
 Set `context: false` to omit references from MCP search. In the CLI, request them with `nimba metadata search Contract.Renewal_Date__c --context`. A question mark flags an ambiguous reference. Add `--json` for reference paths. In the SDK, pass `context: true`.
 
 Use `metadata_history` for recent commits and `metadata_cycles` for package dependencies. Set `semantic` to true on `search_metadata` to use your configured embedding model.
 
-Use `metadata_dependencies` with `components` in MCP owner mode. Set `plan` to true to preview extraction. Large MCP responses return a summary marked `truncated`. Use the CLI or SDK for the full graph.
+Use `metadata_dependencies` with `components` in MCP owner mode. Set `plan` to true to preview extraction. Set `org` to a connected org name to compare direct references. Large MCP responses return a summary marked `truncated`. Use the CLI or SDK for the full graph.
 
 The TypeScript example requires `nimba.yml`. Run `nimba init` first if your project lacks this file.
 
@@ -151,10 +183,12 @@ For checks against your own source, run `npm run build` and then `npm run benchm
 
 The check fails if an expected reference is missing, a required component is absent from the proposed move or an excluded one is present. Update line numbers after reviewing source changes.
 
+Run `npm run benchmark:source-links -- path/to/project` to measure precision and recall against a separate reader. It checks list view columns and filters, permission fields and Visualforce controllers. It scores the references and their resolved targets separately. The scores apply only to the categories and files in the sample.
+
 ## Coverage and freshness
 
 The daemon checks package directories on each request, including saved changes outside Git. After a restart it checks file contents against the [saved index](privacy.md#local-metadata) before reusing parsed components. It respects `.forceignore` and skips hidden paths, linked files, credential directories and files that match secret filters.
 
-Coverage includes objects, fields, record types, field sets, validation rules, Apex classes and triggers, flows, Lightning web components, permission sets and groups, profiles, custom permissions, layouts, Lightning pages, tabs, apps, global value sets and custom metadata records.
+Nimba indexes objects, fields, record types, field sets, validation rules, Apex classes and triggers, flows, Lightning web components, permission sets and groups, profiles, custom permissions, layouts, Lightning pages, tabs, apps, global value sets and custom metadata records. It also traces references in Visualforce pages and components, list views, reports, report types, dashboards, workflows and quick actions. Check the coverage summary for unsupported metadata files.
 
 A scan accepts up to 25,000 supported files, 4 MiB per file and 96 MiB total. If a scan exceeds a limit or encounters malformed supported XML, fix the file or narrow the scan with `.forceignore`. Changes to `.forceignore` also affect Salesforce source operations.

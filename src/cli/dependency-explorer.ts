@@ -71,8 +71,9 @@ export function explore(report: DependencyReport, draw: typeof drawMap, controls
     list.replaceChildren()
     for (const edge of edges.slice(start, start + 25)) {
       const row = append('article', list, '')
-      append('small', row, edge.kind + ' · ' + edge.resolution)
+      append('small', row, [edge.kind, edge.role, edge.resolution].filter(Boolean).join(' · '))
       append('strong', row, edge.reference)
+      if (edge.relationshipPath) append('p', row, 'Via ' + edge.relationshipPath)
       append('code', row, edge.path + ':' + edge.line)
       const candidates = edge.candidates ?? []
       for (const id of candidates.slice(0, 5)) {
@@ -121,7 +122,7 @@ export function explore(report: DependencyReport, draw: typeof drawMap, controls
     fit()
     inspect(undefined, all.length > 0)
   }
-  byId('counts').textContent = report.nodes.length + ' components · ' + report.edges.length + ' references'
+  byId('counts').textContent = 'Components · ' + report.nodes.length + '   References · ' + report.edges.length
   byId('partial').hidden = !report.truncated
   if (!seed) {
     byId('page').textContent = 'No components in this report.'

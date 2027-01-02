@@ -68,6 +68,7 @@ tasks:
   custom_settings_value_wait: { class_path: nimba.CustomSettingValueWait, group: Data, options: { namespace_inject: '${project.package.namespace}' } }
   deactivate_flow: { class_path: nimba.ActivateFlow, group: Metadata, description: Deactivate flows., options: { status: false } }
   delete_data: { class_path: nimba.DeleteData, group: Data }
+  validate_extraction: { class_path: nimba.ValidateExtraction, group: Metadata }
   deploy: { class_path: nimba.Deploy, group: Metadata, options: { path: '${project.package.directory}', namespace_inject: '${project.package.namespace}' } }
   deploy_marketing_cloud_package: { class_path: nimba.DeployMarketingCloudPackage, group: Marketing Cloud }
   deploy_omni_studio_site_settings: { class_path: nimba.DeployOmniStudioSiteSettings, group: OmniStudio, options: { api_version: '${project.package.api_version}' } }

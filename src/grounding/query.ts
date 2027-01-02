@@ -28,6 +28,7 @@ export const impactFields = {
 export const historyFields = { name: impactFields.name, ...filters }
 export const cycleFields = { limit: filters.limit }
 export const dependencyFields = {
+  org: term.optional().describe('Compare direct local references with the Salesforce dependency API (beta) in an existing org.'),
   components: z.array(term).min(1).max(100).describe('Exact API names, qualified fields or project-relative folders ending in /.'),
   type: filters.type,
   package: filters.package,

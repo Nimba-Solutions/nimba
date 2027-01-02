@@ -1,7 +1,7 @@
 {
   "name": "nimba",
   "license": "MIT",
-  "version": "0.0.8",
+  "version": "0.0.9",
   "private": true,
   "description": "Salesforce automation from tasks and flows in nimba.yml.",
   "type": "module",
@@ -30,6 +30,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "benchmark:dependencies": "node tests/benchmark-dependencies.mjs",
+    "benchmark:source-links": "node tests/benchmark-source-links.mjs",
     "benchmark:metadata": "vitest run tests/metadata-ranking.test.ts --reporter=verbose --silent=false",
     "benchmark:metadata:ollama": "vitest run --config tests/metadata-ollama.config.ts --reporter=verbose --silent=false",
     "check": "npm run typecheck && npm run build && npm test",
@@ -41,6 +42,7 @@
     "@earendil-works/pi-telemetry": "1.5.2"
   },
   "dependencies": {
+    "@apexdevtools/apex-parser": "5.3.0",
     "@db-lyon/flowkit": "^0.41.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@salesforce/core": "^9.8.0",

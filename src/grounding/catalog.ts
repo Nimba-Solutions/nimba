@@ -11,10 +11,12 @@ import { semantic } from './semantic.js'
 import { descriptions } from './ranking.js'
 import { history } from './context.js'
 import { dependencies } from './dependencies.js'
+import { relationships } from './relationships.js'
 import { cycles } from './cycles.js'
 import { checkScope, type Entry, type MetadataRequest, type MetadataItem, type MetadataResult } from './query.js'
 
 function merge(source: Member[], packages: Map<string, string>) {
+  const expand = relationships(source)
   const entries = new Map<string, Entry>()
   for (const { path, type, name, label, description, help, dataType, evidence } of source) {
     const owner = packages.get(path)!
@@ -31,7 +33,9 @@ function merge(source: Member[], packages: Map<string, string>) {
     if (help) item.help = redact(help).slice(0, 300)
     if (dataType) item.dataType = dataType
     if (!evidence) throw new NimbaError('METADATA_EVIDENCE', 'Rebuild the metadata index to trace references.')
-    for (const fact of evidence) entry.evidence.push({ ...fact, path })
+    for (const fact of evidence) {
+      for (const link of expand(fact)) entry.evidence.push({ ...link, path })
+    }
   }
   return [...entries.values()]
 }
@@ -57,14 +61,20 @@ function fields(item: MetadataItem) {
     item.dataType ?? '', item.orgField?.label ?? '', item.orgField?.dataType ?? '']
 }
 
-export function metadata<T extends MetadataRequest>(directory: string, request: T, org?: Org, signal?: AbortSignal, logger?: Logger): Promise<MetadataResult<T>>
-export async function metadata(directory: string, request: MetadataRequest, org?: Org, signal?: AbortSignal, logger?: Logger): Promise<MetadataResult> {
-  checkScope(request)
-  const { files, packages } = await sourceFiles(directory, supported, signal)
+export async function inventory(directory: string, signal?: AbortSignal) {
+  const { files, packages, unsupported, skipped } = await sourceFiles(directory, supported, signal)
   const members = await indexed(directory, files)
   throwIfCancelled(signal)
   const entries = merge(members, packages)
-  if ('components' in request) return dependencies(directory, entries, request, signal)
+  const fallback = [...new Set(members.filter(m => m.incomplete).map(m => m.path))]
+  return { entries, files, coverage: { files: files.size, components: entries.length, unsupported, skipped, fallback } }
+}
+
+export function metadata<T extends MetadataRequest>(directory: string, request: T, org?: Org, signal?: AbortSignal, logger?: Logger): Promise<MetadataResult<T>>
+export async function metadata(directory: string, request: MetadataRequest, org?: Org, signal?: AbortSignal, logger?: Logger): Promise<MetadataResult> {
+  checkScope(request)
+  const { entries, coverage } = await inventory(directory, signal)
+  if ('components' in request) return dependencies(directory, entries, request, coverage, org, signal)
   if ('cycles' in request) return { scope: 'package-cycles', ...await cycles(directory, entries, request.limit ?? 10, signal) }
   if ('history' in request) {
     const entry = target(entries, { name: request.history, type: request.type, package: request.package })
