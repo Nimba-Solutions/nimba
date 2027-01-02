@@ -6,6 +6,7 @@ import { redact } from '../services/redact.js'
 import { sourceFiles } from './files.js'
 import { supported } from './parse.js'
 import { indexed, type Member } from './cache.js'
+import { hotspots, impactedTests, testsFrom } from './analysis.js'
 import { enrich, impact, target } from './impact.js'
 import { semantic } from './semantic.js'
 import { descriptions } from './ranking.js'
@@ -18,7 +19,7 @@ import { checkScope, type Entry, type MetadataRequest, type MetadataItem, type M
 function merge(source: Member[], packages: Map<string, string>) {
   const expand = relationships(source)
   const entries = new Map<string, Entry>()
-  for (const { path, type, name, label, description, help, dataType, evidence, inactive } of source) {
+  for (const { path, type, name, label, description, help, dataType, evidence, inactive, testClass } of source) {
     const owner = packages.get(path)!
     const key = JSON.stringify([owner, type, name])
     let entry = entries.get(key)
@@ -28,6 +29,7 @@ function merge(source: Member[], packages: Map<string, string>) {
     }
     const item = entry.item
     if (inactive) entry.inactive = true
+    if (testClass) entry.testClass = true
     item.paths.push(path)
     if (label) item.label = redact(label).slice(0, 200)
     if (description) item.description = redact(description).slice(0, 500)
@@ -74,7 +76,29 @@ export async function inventory(directory: string, signal?: AbortSignal) {
 export function metadata<T extends MetadataRequest>(directory: string, request: T, org?: Org, signal?: AbortSignal, logger?: Logger): Promise<MetadataResult<T>>
 export async function metadata(directory: string, request: MetadataRequest, org?: Org, signal?: AbortSignal, logger?: Logger): Promise<MetadataResult> {
   checkScope(request)
+  if ('checkFlows' in request) {
+    const { flowAudit } = await import('./flow-audit.js')
+    const { findings, scanned } = await flowAudit(directory, request.since, signal)
+    const introduced = findings.filter(f => f.status === 'new').length
+    findings.sort((a, b) => Number(b.status === 'new') - Number(a.status === 'new') ||
+      a.severity.localeCompare(b.severity) || a.path.localeCompare(b.path) || a.line - b.line || a.rule.localeCompare(b.rule))
+    const offset = request.offset ?? 0
+    const items = findings.slice(offset, offset + (request.limit ?? 10))
+    return { scope: 'flow-checks', scanned, total: findings.length, introduced, items, offset, truncated: findings.length > offset + items.length }
+  }
   const { entries, coverage } = await inventory(directory, signal)
+  if ('base' in request) {
+    const { changes } = await import('./changes.js')
+    const delta = await changes(directory, entries, request.base, signal)
+    const paths = new Set(delta.components)
+    const seeds = new Set<string>()
+    for (const [i, entry] of entries.entries()) {
+      if (entry.item.paths.some(path => paths.has(path.replaceAll('\\', '/')))) seeds.add(String(i))
+    }
+    return { ...testsFrom(entries, seeds, request), coverage, changes: delta }
+  }
+  if ('tests' in request) return { ...impactedTests(entries, request), coverage }
+  if ('hotspots' in request) return { ...hotspots(entries, request), coverage }
   if ('components' in request) return dependencies(directory, entries, request, coverage, org, signal)
   if ('cycles' in request) return { scope: 'package-cycles', ...await cycles(directory, entries, request.limit ?? 10, signal) }
   if ('history' in request) {

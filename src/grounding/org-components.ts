@@ -11,15 +11,18 @@ const page = z.object({
   done: z.literal(true), totalSize: z.int().nonnegative(), records: z.array(z.unknown()), nextRecordsUrl: z.nullish(z.never()),
 })
 
-/** MetadataComponentDependency does not support queryMore. Inspect the raw page before trusting any rows. */
-export async function tooling(org: Org, soql: string, signal?: AbortSignal) {
+export const toolingLimit = 2000
+
+/** A full dependency page can only be trusted after partitioning. Never follow a query locator. */
+export async function tooling(org: Org, soql: string, signal?: AbortSignal, mode?: 'partition') {
   throwIfCancelled(signal)
   const url = '/services/data/v' + org.connection.version + '/tooling/query?q=' + encodeURIComponent(soql)
   const result = await org.connection.request(url)
   throwIfCancelled(signal)
   const response = page.safeParse(result)
-  if (!response.success || response.data.totalSize !== response.data.records.length || response.data.totalSize >= 2000) {
-    throw new NimbaError('METADATA_ORG_LIMIT', 'Salesforce returned an incomplete result or reached the 2,000-row limit. Check one component and direction at a time.')
+  if (!response.success || response.data.totalSize !== response.data.records.length ||
+    response.data.totalSize > toolingLimit || response.data.totalSize === toolingLimit && mode !== 'partition') {
+    throw new NimbaError('METADATA_ORG_LIMIT', 'Salesforce returned an incomplete Tooling API result. Check one component and direction at a time.')
   }
   return response.data.records
 }

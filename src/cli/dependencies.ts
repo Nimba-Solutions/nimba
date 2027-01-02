@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises'
+import { open, writeFile } from 'node:fs/promises'
 import type { Command } from 'commander'
 import { invoke } from '../daemon/client.js'
 import { NimbaError } from '../errors.js'
@@ -7,11 +7,23 @@ import { orgLabel, type DependencyReport } from '../grounding/report.js'
 import { heading, print, printJson, runOptions, success, table, warn } from './terminal.js'
 
 type Flags = {
-  depth?: string; direction?: string; type?: string; package?: string; plan?: boolean
-  json?: boolean; html?: string; manifest?: string; org?: string
+  depth?: string; direction?: 'uses' | 'used-by' | 'both'; type?: string; package?: string; plan?: boolean
+  json?: boolean; html?: string; manifest?: string; org?: string; bulk?: string
 }
 
-function scope({ comparison, coverage }: DependencyReport) {
+function scope({ comparison, coverage, bulk, plan }: DependencyReport) {
+  for (const state of ['not-visible', 'unknown', 'present'] as const) {
+    const items = plan?.prerequisites?.filter(item => item.state === state)
+    if (!items?.length) continue
+    heading('Destination · ' + state.replace('-', ' ') + ' · ' + items.length)
+    table(items.map(item => [item.type + ' ' + item.name, item.path + ':' + item.line +
+      (!item.action ? '' : '\n' + item.action)]))
+  }
+  if (bulk) {
+    heading('Bulk export · Matching references · ' + bulk.references.length)
+    if (bulk.references.length) table(bulk.references.map(({ from, to }) => [orgLabel(from), '→ ' + orgLabel(to)]))
+    for (const warning of bulk.warnings) warn(warning)
+  }
   if (coverage) {
     const gaps = Object.entries(coverage.unsupported).map(([type, count]) => type + ' × ' + count)
     if (gaps.length) warn('Unindexed metadata files · ' + gaps.join(', '))
@@ -60,10 +72,38 @@ async function save(file: string, content: string) {
   }
 }
 
-async function run(components: string[], { depth, html, manifest, json, plan, ...options }: Flags) {
+async function readExport(path: string) {
+  const handle = await open(path, 'r')
+  try {
+    const info = await handle.stat()
+    if (!info.isFile() || info.size > 24 * 1024 * 1024) {
+      throw new NimbaError('METADATA_BULK_LIMIT', 'Select a CSV file of at most 24 MiB.')
+    }
+    const bytes = Buffer.alloc(info.size + 1)
+    let offset = 0
+    while (offset < bytes.length) {
+      const { bytesRead } = await handle.read(bytes, offset, bytes.length - offset)
+      if (!bytesRead) break
+      offset += bytesRead
+    }
+    if (offset !== info.size) throw new NimbaError('METADATA_BULK_CSV', 'The CSV changed while reading. Retry the import.')
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, offset))
+  } finally { await handle.close() }
+}
+
+async function run(components: string[], { depth, html, manifest, json, plan, bulk, ...options }: Flags) {
+  if (bulk && options.org) throw new NimbaError('METADATA_SCOPE', 'Choose either --org or --bulk for a dependency comparison.')
   const request = metadataRequest.parse({ components, ...options, plan: !!(plan || manifest),
     ...depth !== undefined && { depth: Number(depth) } })
   const result = await invoke<DependencyReport>(process.cwd(), { kind: 'metadata', request }, runOptions(options.org))
+  if (bulk) {
+    const { bulkDependencies } = await import('../grounding/org-bulk.js')
+    const seeds = result.nodes.filter(n => result.seeds.includes(n.id))
+    result.bulk = await bulkDependencies(await readExport(bulk), seeds, options.direction ?? 'both')
+    if (Buffer.byteLength(JSON.stringify(result)) > 6 * 1024 * 1024) {
+      throw new NimbaError('METADATA_SIZE', 'Select fewer components to keep the combined report under 6 MiB.')
+    }
+  }
   if (html) await save(html, (await import('./dependency-view.js')).dependencyView(result))
   if (manifest && result.plan) await save(manifest, result.plan.manifest)
   if (json) return printJson(result)
@@ -74,7 +114,8 @@ async function run(components: string[], { depth, html, manifest, json, plan, ..
 }
 
 export function dependencyCommand(group: Command) {
-  group.command('dependencies <components...>').description('Trace local API names or project folders ending in /.')
+  group.command('dependencies <components...>').description('Trace API names, project files or folders ending in /.')
+    .option('--bulk <csv>', 'Read references from a Salesforce Bulk API dependency export. Omit --org.')
     .option('--org <alias>', 'Compare direct dependencies with an existing org using the Salesforce beta API for evaluation.')
     .option('--package <name>', 'Select starting components in one package.')
     .option('--type <type>', 'Select starting components of one metadata type.')

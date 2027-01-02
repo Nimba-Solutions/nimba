@@ -33,11 +33,14 @@ function select(nodes: Vertex[], request: Request) {
   const selected = new Set<string>()
   const eligible = nodes.filter(n => (!request.package || n.package === request.package) && (!request.type || n.type === request.type))
   for (const input of request.components) {
-    const key = input.replaceAll('\\', '/')
+    const key = input.replaceAll('\\', '/').replace(/^\.\//, '')
     const folder = key.endsWith('/')
-    const hits = eligible.filter(n => folder ? n.paths.some(p => p.startsWith(key)) : n.name.toLowerCase() === key.toLowerCase())
+    const hits = eligible.filter(n => folder ? n.paths.some(p => p.startsWith(key)) :
+      n.paths.includes(key) || n.name.toLowerCase() === key.toLowerCase())
     if (!hits.length) throw new NimbaError('METADATA_MISSING', 'No component matched ' + input + '. Check the API name or folder in metadata search.')
-    if (!folder && hits.length > 1) throw new NimbaError('METADATA_AMBIGUOUS', 'Specify type and package to identify ' + input + '.')
+    if (!folder && hits.length > 1 && !hits.every(n => n.paths.includes(key))) {
+      throw new NimbaError('METADATA_AMBIGUOUS', 'Specify type and package to identify ' + input + '.')
+    }
     for (const hit of hits) selected.add(hit.id)
   }
   return [...selected]
@@ -88,6 +91,12 @@ export async function dependencies(directory: string, entries: Entry[], request:
   const seeds = select(graph.nodes, request)
   const plan = request.plan ? extraction(graph, seeds, await version(directory)) : undefined
   const comparison = request.org ? await compare(org, graph, seeds, request, signal) : undefined
+  if (plan && request.org && org) {
+    const { prerequisites } = await import('./destination.js')
+    plan.prerequisites = await prerequisites(org, graph, plan, signal)
+    const review = plan.prerequisites.filter(item => item.state !== 'present')
+    if (review.length) plan.blockers.push('Verify destination prerequisites · ' + review.length)
+  }
   if (plan && comparison?.orgOnly.length) {
     plan.blockers.push('Review references found only in the org · ' + comparison.orgOnly.length)
   }

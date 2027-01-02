@@ -31,13 +31,14 @@ export function target(entries: Entry[], request: { name: string; type?: string;
   return matches[0]!
 }
 
+type Link = { ambiguous: boolean; path: string; kind: string; line: number; activation?: MetadataItem['activation'] }
 function links(entry: Entry, names: ReturnType<typeof aliases>) {
-  const found = new Map<string, { ambiguous: boolean; path: string }>()
+  const found = new Map<string, Link>()
   for (const fact of entry.evidence) {
     const ids = names(fact)
     for (const id of ids) {
       if (!found.has(id) || (ids.length === 1 && found.get(id)?.ambiguous)) {
-        found.set(id, { ambiguous: ids.length > 1, path: fact.path })
+        found.set(id, { ambiguous: ids.length > 1, path: fact.path, kind: fact.kind, line: fact.line })
       }
     }
   }
@@ -99,32 +100,35 @@ function activations(entries: Entry[]) {
   }
 }
 
-type Impact = Extract<MetadataRequest, { name: string }>
-export function impact(entries: Entry[], request: Impact): Matches {
+export function impactGraph(entries: Entry[]) {
   const names = aliases(entries)
-  const root = String(entries.indexOf(target(entries, request)))
   const edges = new Map<string, string[]>()
-  const ambiguous = new Set<string>()
+  const reasons = new Map<string, Map<string, Link>>()
   const dispatch = activations(entries)
-  const events = new Map<string, NonNullable<MetadataItem['activation']>>()
   for (const [i, entry] of entries.entries()) {
     const targets = links(entry, names)
-    for (const [id, link] of targets) if (link.ambiguous) ambiguous.add(i + ':' + id)
-    const ids = [...targets.keys()]
+    targets.delete(String(i))
     for (const [id, event] of dispatch(entry)) {
       if (targets.has(id) || id === String(i)) continue
-      ids.push(id)
-      events.set(i + ':' + id, event)
+      targets.set(id, { ambiguous: true, path: event.path, line: event.line, kind: 'trigger', activation: event })
     }
-    edges.set(String(i), ids)
+    edges.set(String(i), [...targets.keys()])
+    reasons.set(String(i), targets)
   }
+  return { edges, reasons }
+}
+
+type Impact = Extract<MetadataRequest, { name: string }>
+export function impact(entries: Entry[], request: Impact): Matches {
+  const root = String(entries.indexOf(target(entries, request)))
+  const { edges, reasons } = impactGraph(entries)
   const { depth = 1, limit = 10 } = request
   const hits = dependentKeys(root, edges, depth)
   const seen = new Map([[root, false]])
   const items = hits.slice(0, limit).map(id => {
     const via = edges.get(id)!.find(parent => seen.has(parent))!
-    const activation = events.get(id + ':' + via)
-    const uncertain = !!activation || seen.get(via) || ambiguous.has(id + ':' + via)
+    const { activation, ambiguous } = reasons.get(id)!.get(via)!
+    const uncertain = ambiguous || !!seen.get(via)
     seen.set(id, uncertain)
     return { ...entries[Number(id)]!.item, via: entries[Number(via)]!.item.name, ambiguous: uncertain, ...activation && { activation } }
   })

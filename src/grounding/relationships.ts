@@ -1,5 +1,6 @@
 import type { Member } from './cache.js'
 import type { Evidence } from './evidence.js'
+import { standardRelationships } from './standard-relationships.js'
 
 type Join = { field: string; destination: string }
 
@@ -10,6 +11,13 @@ export function relationships(source: Member[]) {
     const id = key.toLowerCase()
     joins.set(id, joins.has(id) ? null : join)
   }
+  for (const [owner, entries] of Object.entries(standardRelationships)) {
+    for (const entry of entries) {
+      const [relation, field, destination] = entry.split(':')
+      if (!relation || !field || !destination) continue
+      register(owner + '.' + relation, { field: field.includes('.') ? field : owner + '.' + field, destination })
+    }
+  }
   for (const { name, lookup } of source) {
     if (!lookup || !/__c$/i.test(name)) continue
     const owner = name.split('.')[0]!
@@ -19,7 +27,7 @@ export function relationships(source: Member[]) {
   return (fact: Evidence): Evidence[] => {
     if (fact.targetType !== 'Relationship') return [fact]
     const parts = fact.reference.split('.')
-    const objectOnly = fact.role === 'child-query' && parts.length === 2
+    const objectOnly = fact.role === 'child-object' || fact.role === 'child-query' && parts.length === 2
     const field = objectOnly ? undefined : parts.pop()
     let object = parts.shift()
     if (!object || !parts.length) return [fact]

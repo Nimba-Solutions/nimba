@@ -17,6 +17,8 @@ const excluded = /^\.|^(?:node_modules|namedCredentials|externalCredentials|auth
 const credentialFile = /^(?:secrets?|credentials?|passwords?|sfdxAuthUrl|auth)(?:$|\.(?:json|ya?ml|txt|env|xml)$)/i
 const privateXml = /<(?:\w+:)?(?:password|privateKey|consumerSecret|clientSecret|accessToken|refreshToken|apiKey|secret)\b/i
 
+export const safeSource = (content: string) => !privateXml.test(content) && redact(content) === content
+
 export function packagePath(path: string) {
   const parts = path.replaceAll('\\', '/').replace(/^\.\//, '').replace(/\/$/, '').split('/')
   if (path === '.' || path === './' || path === '.\\') return ''
@@ -103,7 +105,8 @@ async function parallel<T>(items: T[], work: (item: T) => Promise<void>) {
 }
 
 type Location = { path: string; name: string }
-async function discover(root: string, supported: (path: string) => boolean, signal?: AbortSignal) {
+type RequiredPath = (path: string) => boolean
+async function discover(root: string, supported: (path: string) => boolean, signal?: AbortSignal, required?: RequiredPath) {
   const { packages: roots, rules } = await configuration(root).catch(() => { throw invalidProject() })
   const candidates: Location[] = []
   const unsupported = new Map<string, number>()
@@ -122,9 +125,12 @@ async function discover(root: string, supported: (path: string) => boolean, sign
     for await (const entry of await opendir(dir, { bufferSize: 128 })) {
       signal?.throwIfAborted()
       if (++entries > 150000) throw scanLimit()
-      if (excluded.test(entry.name) || credentialFile.test(entry.name) || sensitiveSource(entry.name) || entry.isSymbolicLink()) continue
-      if (unsafe.test(entry.name)) throw invalidProject()
       const path = folder ? folder + '/' + entry.name : entry.name
+      if (excluded.test(entry.name) || credentialFile.test(entry.name) || sensitiveSource(entry.name) || entry.isSymbolicLink()) {
+        if (required?.(path) && !rules.ignores(path)) throw new NimbaError('METADATA_PARTIAL', 'A required metadata path failed the file safety checks.')
+        continue
+      }
+      if (unsafe.test(entry.name)) throw invalidProject()
       if (rules.ignores(path + (entry.isDirectory() ? '/' : ''))) continue
       if (entry.isDirectory()) {
         if (!roots.has(path)) folders.push({ path, name })
@@ -149,8 +155,8 @@ async function discover(root: string, supported: (path: string) => boolean, sign
   return { candidates, unsupported: Object.fromEntries([...unsupported].sort()) }
 }
 
-async function scan(root: string, supported: (path: string) => boolean, signal?: AbortSignal) {
-  const { candidates, unsupported } = await discover(root, supported, signal)
+async function scan(root: string, supported: (path: string) => boolean, signal?: AbortSignal, required?: RequiredPath) {
+  const { candidates, unsupported } = await discover(root, supported, signal, required)
   const prior = cache?.root === root ? cache.snapshots : undefined
   const snapshots = new Map<string, Snapshot>()
   let bytes = 0n
@@ -162,7 +168,7 @@ async function scan(root: string, supported: (path: string) => boolean, signal?:
     if ((bytes += stat.size) > 96 * megabyte) throw scanLimit()
     const content = await text(file, stat, 4 * megabyte, prior?.get(path))
     if (content.includes('\0')) throw new NimbaError('METADATA_SCAN_FAILED', 'Expected UTF-8 text in a metadata source file.')
-    if (!privateXml.test(content) && redact(content) === content) snapshots.set(path, { stat, content })
+    if (safeSource(content)) snapshots.set(path, { stat, content })
   })
   signal?.throwIfAborted()
   const files = new Map<string, string>()
@@ -178,11 +184,11 @@ async function scan(root: string, supported: (path: string) => boolean, signal?:
 }
 
 /** Read supported local metadata only. A failed or cancelled scan never returns a partial index. */
-export async function sourceFiles(directory: string, supported: (path: string) => boolean, signal?: AbortSignal) {
+export async function sourceFiles(directory: string, supported: (path: string) => boolean, signal?: AbortSignal, required?: RequiredPath) {
   signal?.throwIfAborted()
   try {
     if (!(await lstat(resolve(directory))).isDirectory()) throw invalidProject()
-    return await scan(await realpath(directory), supported, signal)
+    return await scan(await realpath(directory), supported, signal, required)
   } catch (error) {
     signal?.throwIfAborted()
     if (error instanceof NimbaError) throw error

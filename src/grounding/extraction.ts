@@ -5,7 +5,8 @@ import { isApexBuiltin } from './apex-references.js'
 import { witness } from './cycles.js'
 import type { Extraction, Graph, Link, Vertex } from './report.js'
 
-const access = new Set(['PermissionSet', 'PermissionSetGroup', 'Profile', 'CustomPermission', 'MutingPermissionSet'])
+const access = new Set(['PermissionSet', 'PermissionSetGroup', 'Profile', 'CustomPermission', 'MutingPermissionSet',
+  'SharingRules', 'RestrictionRule', 'Queue', 'Group', 'Role'])
 const ui = new Set(['Layout', 'FlexiPage', 'CustomTab', 'CustomApplication', 'LightningComponentBundle', 'AuraDefinitionBundle',
   'ApexPage', 'ApexComponent', 'QuickAction', 'Report', 'Dashboard', 'ListView', 'WebLink'])
 const custom = /__(?:c|mdt|e|x|b|kav|pc)(?:\.|$)/i

@@ -38,7 +38,7 @@ export class References {
 
   add(reference: string | undefined, kind: Evidence['kind'], line: number, targetType?: string, role?: string) {
     if (!reference || !validReference(reference, targetType)) return
-    if (kind !== 'dynamic' && targetType !== 'Relationship' && reference.includes('.')) {
+    if (kind !== 'dynamic' && !['Relationship', 'ExternalServiceRegistration', 'WorkflowOutboundMessage'].includes(targetType ?? '') && reference.includes('.')) {
       this.add(reference.split('.')[0], kind, line, 'CustomObject')
     }
     if (this.test && kind !== 'dynamic') kind = 'test'

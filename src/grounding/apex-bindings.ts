@@ -3,6 +3,16 @@ import { isApexBuiltin } from './apex-references.js'
 
 export type Api = typeof import('@apexdevtools/apex-parser')
 
+// Call with literals and comments masked. Test factories often carry @IsTest on
+// the class alone and must remain traversable without being selected as tests.
+export function isTestClass(code: string) {
+  for (const [header] of code.matchAll(/[^{};]+/g)) {
+    if (/\bvoid\s+\w+\s*\(\s*\)\s*$/i.test(header) &&
+      /(?:@\s*(?:isTest|integrationTest)|\btestMethod)\b/i.test(header)) return true
+  }
+  return false
+}
+
 export function objectType(name: string) {
   return /__(?:c|mdt|x|e|b)$/i.test(name) ||
     /^(?:SObject|Account|Contact|Lead|Opportunity|Case|User|Contract|Campaign|Task|Event|Product2|Order|Asset|Pricebook2|RecordType|Group)$/i.test(name)

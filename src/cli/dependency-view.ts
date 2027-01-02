@@ -87,8 +87,8 @@ export function dependencyView(result: DependencyReport): string {
 </html>`
 }
 
-function inspection({ coverage, comparison }: DependencyReport, orgLabel: (component: OrgComponent) => string) {
-  if (!coverage && !comparison) return
+function inspection({ coverage, comparison, bulk, plan }: DependencyReport, orgLabel: (component: OrgComponent) => string) {
+  if (!coverage && !comparison && !bulk) return
   const scan = document.querySelector<HTMLDialogElement>('#scan')!
   function text(parent: HTMLElement, tag: string, content: string) {
     const el = document.createElement(tag)
@@ -106,8 +106,26 @@ function inspection({ coverage, comparison }: DependencyReport, orgLabel: (compo
     if (coverage.skipped) text(scan, 'p', 'File safety exclusions · ' + coverage.skipped)
     for (const path of coverage.fallback) text(scan, 'code', 'Partial parse · ' + path)
   }
+  if (bulk) {
+    launch.textContent = 'Bulk export'
+    text(scan, 'h3', 'Matching references · ' + bulk.references.length)
+    for (const warning of bulk.warnings) text(scan, 'p', warning)
+    for (const { from, to } of bulk.references) text(scan, 'p', orgLabel(from) + ' → ' + orgLabel(to))
+  }
   if (comparison) {
     launch.textContent = 'Org comparison'
+    for (const state of ['not-visible', 'unknown', 'present']) {
+      const items = plan?.prerequisites?.filter(item => item.state === state)
+      if (!items?.length) continue
+      const section = text(scan, 'details', '')
+      text(section, 'summary', 'Destination · ' + state.replace('-', ' ') + ' · ' + items.length)
+      for (const item of items) {
+        const row = text(section, 'article', '')
+        text(row, 'strong', item.type + ' ' + item.name)
+        text(row, 'p', item.path + ':' + item.line)
+        if (item.action) text(row, 'p', item.action)
+      }
+    }
     text(scan, 'h3', 'Starting components checked · ' + comparison.checked.length)
     for (const warning of comparison.warnings) text(scan, 'p', warning)
     for (const [title, group] of [['Org only', comparison.orgOnly], ['Local only', comparison.sourceOnly],

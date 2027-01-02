@@ -1,5 +1,6 @@
 import type { ApexParserRuleContext as Node, DotExpressionContext as Dot, ExpressionContext as Expr } from '@apexdevtools/apex-parser'
 import { dynamic } from './apex-references.js'
+import { endpoint } from './outbound.js'
 import { relationship } from './apex-soql.js'
 import { objectType, type Bindings } from './apex-bindings.js'
 import type { References } from './evidence.js'
@@ -39,6 +40,13 @@ function call(node: Dot, scope: Bindings, refs: References) {
   const receiver = variable && objectType(variable) ? 'SObject' : text
   const marker = dynamic.find(api => api.toLowerCase() === (receiver + '.' + name).toLowerCase())
   const first = method.expressionList()?.expression(0)
+  if (/^setEndpoint$/i.test(name) && /^(?:System\.)?HttpRequest$/i.test(variable ?? '')) {
+    const literal = first?.start.text
+    const whole = !!first && first.start === first.stop
+    endpoint(whole || first?.getText().startsWith((literal ?? '') + '+') ? literal : undefined,
+      whole, method.start.line, refs)
+    return
+  }
   if (marker) {
     if (marker !== 'Database.getQueryLocator' || first?.start.text !== '[') refs.add(marker, 'dynamic', node.start.line)
     return

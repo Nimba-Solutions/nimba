@@ -1,4 +1,5 @@
 import { lineNumbers, mask, type References } from './evidence.js'
+import { fieldPath, operand } from './expressions.js'
 
 function controller(source: string, refs: References, line: (offset: number) => number) {
   const tag = /<apex:(?:page|component)\b(?:[^"'<>]|"[^"]*"|'[^']*')*>/i.exec(source)
@@ -26,16 +27,20 @@ function bindings(source: string, owner: string | undefined, refs: References, l
   for (const expression of source.matchAll(/\{!((?:[^'"}{]|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")*)\}/g)) {
     const code = expression[1]!.replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g, mask)
     const offset = expression.index + 2
-    for (const match of code.matchAll(/\$ObjectType\.(\w+)\.Fields\.(\w+)|(?<![$\w])(\w+)\.(\w+)\b/gi)) {
-      const parent = match[3]!
-      const object = match[1] ?? (owner && parent.toLowerCase() === owner.toLowerCase() ? owner
-        : /__c$/i.test(parent) ? parent : undefined)
-      const field = match[2] ?? match[4]!
-      if (!object && !/__c$/i.test(field)) continue
-      refs.add(object ? object + '.' + field : field, 'ui', line(offset + match.index), 'CustomField', 'binding')
+    for (const match of code.matchAll(/(?<![$\w.])\$?\w+(?:\.\w+)+/gi)) {
+      const at = line(offset + match.index)
+      const path = match[0].split('.')
+      const parent = path.shift()!
+      if (parent.startsWith('$')) {
+        operand(match[0], {}, refs, at, 'ui', 'binding')
+      } else if (parent.toLowerCase() === owner?.toLowerCase() || /__c$/i.test(parent)) {
+        fieldPath(refs, match[0], 'ui', at, 'binding')
+      } else if (/__c$/i.test(path.at(-1)!)) {
+        refs.add(path.at(-1), 'ui', at, 'CustomField', 'binding')
+      }
     }
-    for (const match of code.matchAll(/\$(Page|Resource|Label)\.(?:c\.)?(\w+)\b/gi)) {
-      const type = { page: 'ApexPage', resource: 'StaticResource', label: 'CustomLabel' }[match[1]!.toLowerCase()]
+    for (const match of code.matchAll(/\$(Page|Resource)\.(?:c\.)?(\w+)\b/gi)) {
+      const type = { page: 'ApexPage', resource: 'StaticResource' }[match[1]!.toLowerCase()]
       refs.add(match[2], 'ui', line(offset + match.index), type, 'binding')
     }
   }
