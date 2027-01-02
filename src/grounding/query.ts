@@ -1,6 +1,6 @@
 import type { Evidence } from './evidence.js'
 import { z } from 'zod'
-import type { DependencyReport } from './report.js'
+import type { DependencyReport, ScanCoverage } from './report.js'
 import { NimbaError } from '../errors.js'
 export type PackageCycle = { packages: string[]; edges: {
   from: string; to: string; kind: 'declared' | 'inferred'; path: string; reference: string
@@ -27,16 +27,33 @@ export const impactFields = {
 }
 export const historyFields = { name: impactFields.name, ...filters }
 export const cycleFields = { limit: filters.limit }
+export const analysisFields = {
+  ...filters,
+  depth: z.int().min(1).max(10).optional().describe('Maximum path length. Omit to follow the entire graph.'),
+}
+export const testFields = { tests: z.array(term).min(1).max(100).describe('Changed component API names.'), ...analysisFields }
+export const changeFields = {
+  base: term.describe('Local Git commit, tag or branch to compare with the current worktree.'),
+  depth: analysisFields.depth, limit: filters.limit,
+}
 export const dependencyFields = {
   org: term.optional().describe('Compare direct local references with the Salesforce dependency API (beta) in an existing org.'),
-  components: z.array(term).min(1).max(100).describe('Exact API names, qualified fields or project-relative folders ending in /.'),
+  components: z.array(term).min(1).max(100).describe('API names, qualified fields, project-relative files or folders ending in /.'),
   type: filters.type,
   package: filters.package,
   direction: z.enum(['uses', 'used-by', 'both']).optional().describe('Trace prerequisites, incoming references or both.'),
   depth: z.int().min(1).max(10).optional().describe('Levels per direction. Defaults to one.'),
   plan: z.boolean().optional().describe('Preview extraction with transitive prerequisites, reverse impact and a draft package.xml. Omit depth and direction.'),
 }
+export const flowCheckFields = {
+  since: term.optional().describe('Compare findings with a local Git revision.'),
+  offset: z.int().min(0).max(25000).optional().describe('Number of findings to skip.'),
+  limit: filters.limit,
+}
 export const metadataRequest = z.union([
+  z.strictObject({ checkFlows: z.literal(true), ...flowCheckFields }),
+  z.strictObject(changeFields),
+  z.strictObject(testFields), z.strictObject({ hotspots: z.literal(true), ...analysisFields }),
   z.strictObject(dependencyFields),
   z.strictObject(searchFields), z.strictObject(impactFields),
   z.strictObject({ history: historyFields.name, ...filters }),
@@ -56,7 +73,28 @@ export type MetadataItem = {
   similarity?: number
   rankScore?: number
 }
-export type Entry = { item: MetadataItem; evidence: (Evidence & { path: string })[]; inactive?: boolean }
+export type Entry = { item: MetadataItem; evidence: (Evidence & { path: string })[]; inactive?: boolean; testClass?: boolean }
+export type Step = {
+  from: string; to: string; path: string; line: number; kind: string; possible: boolean
+  operation?: string; object?: string
+}
+export type TestSelection = {
+  scope: 'impacted-tests'
+  changes?: { base: string; components: string[]; selectedNames: string[]; removed: string[]; unsupported: string[]; warnings: string[] }
+  targets: MetadataItem[]
+  items: (MetadataItem & { possible: boolean; chain: Step[] })[]
+  total: number
+  truncated: boolean
+}
+export type Hotspots = {
+  scope: 'coupling-hotspots'
+  items: (MetadataItem & {
+    incoming: number; outgoing: number; dependents: number; dependencies: number
+    possibleDependents: number; possibleDependencies: number; score: number
+  })[]
+  total: number
+  truncated: boolean
+}
 export type Matches = {
   scope: 'source' | 'source-and-org-fields' | 'static-references'
   org?: string
@@ -67,6 +105,12 @@ export type Matches = {
 export type History = { scope: 'git-history'; target: MetadataItem; commits: { id: string; date: string; subject: string }[]; truncated: boolean }
 export type Cycles = { scope: 'package-cycles'; cycles: PackageCycle[]; truncated: boolean }
 export type MetadataResult<T extends MetadataRequest = MetadataRequest> =
+  T extends { checkFlows: true } ? {
+    scope: 'flow-checks'; scanned: number; total: number; introduced: number; truncated: boolean; offset: number
+    items: Awaited<ReturnType<typeof import('./flow-audit.js').flowAudit>>['findings']
+  } :
+  T extends { tests: string[] } | { base: string } ? TestSelection & { coverage: ScanCoverage } :
+  T extends { hotspots: true } ? Hotspots & { coverage: ScanCoverage } :
   T extends { components: string[] } ? DependencyReport :
   T extends { history: string } ? History : T extends { cycles: true } ? Cycles : Matches
 export function checkScope(request: MetadataRequest) {

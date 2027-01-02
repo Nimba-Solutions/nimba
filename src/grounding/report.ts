@@ -36,7 +36,14 @@ export type Link = Evidence & {
   candidates?: string[]
 }
 export type Graph = { nodes: Vertex[]; edges: Link[] }
+export type Prerequisite = {
+  type: string; name: string; path: string; line: number
+  state: 'present' | 'not-visible' | 'unknown'
+  action: string
+}
+
 export type Extraction = {
+  prerequisites?: Prerequisite[]
   move: string[]
   shared: string[]
   external: string[]
@@ -52,5 +59,6 @@ export type DependencyReport = Graph & {
   truncated: boolean
   plan?: Extraction
   comparison?: OrgComparison
+  bulk?: OrgEvidence
   coverage?: ScanCoverage
 }

@@ -2,9 +2,11 @@ import { DOMParser, type Element } from '@xmldom/xmldom'
 import { NimbaError } from '../errors.js'
 import { sensitiveSource } from '../services/redact.js'
 import { References, type Evidence } from './evidence.js'
-import { sourceReferences } from './references.js'
+import { codeOnly, sourceReferences } from './references.js'
+import { isTestClass } from './apex-bindings.js'
 import { xmlReferences } from './xml-references.js'
 import { visualforce } from './visualforce.js'
+import { emailReferences } from './expressions.js'
 
 export type { Evidence }
 
@@ -19,6 +21,7 @@ export type Component = {
   evidence?: Evidence[]
   incomplete?: boolean
   inactive?: boolean
+  testClass?: boolean
   lookup?: { parent: string; child?: string }
 }
 
@@ -35,10 +38,18 @@ const formats = new Map([
   ['globalValueSets/globalValueSet', 'GlobalValueSet'], ['customMetadata/md', 'CustomMetadata'],
   ['pages/page', 'ApexPage'], ['components/component', 'ApexComponent'], ['reportTypes/reportType', 'ReportType'],
   ['quickActions/quickAction', 'QuickAction'], ['workflows/workflow', 'Workflow'],
+  ['sharingRules/sharingRules', 'SharingRules'], ['assignmentRules/assignmentRules', 'AssignmentRules'],
+  ['autoResponseRules/autoResponseRules', 'AutoResponseRules'], ['escalationRules/escalationRules', 'EscalationRules'],
+  ['approvalProcesses/approvalProcess', 'ApprovalProcess'], ['queues/queue', 'Queue'], ['groups/group', 'Group'],
+  ['roles/role', 'Role'], ['restrictionRules/rule', 'RestrictionRule'],
+  ['mutingpermissionsets/mutingpermissionset', 'MutingPermissionSet'],
+  ['labels/labels', 'CustomLabels'], ['matchingRules/matchingRule', 'MatchingRules'], ['duplicateRules/duplicateRule', 'DuplicateRule'],
   ...Array.from(children, ([key, type]): [string, string] => [key + '/' + key.slice(0, -1), type]),
 ])
 
 function identify(path: string) {
+  const template = /(?:^|\/)email\/((?:[\w-]+\/)*[\w-]+)\.email(-meta\.xml)?$/.exec(path)
+  if (template) return { type: 'EmailTemplate', name: template[1]!, xml: !!template[2] }
   const bundle = /(?:^|\/)lwc\/(\w+)\/[\w-]+\.(js-meta\.xml|js|ts|html)$/.exec(path)
   if (bundle) return { type: 'LightningComponentBundle', name: bundle[1]!, xml: path.endsWith('.xml') }
   const analytics = /(?:^|\/)(reports|dashboards)\/((?:[\w-]+\/)*[\w-]+)\.(report|dashboard)(?:-meta\.xml)?$/.exec(path)
@@ -83,7 +94,9 @@ function value(node: Element, key: string) {
 
 function component(type: string, name: string, root: Element): Component {
   const refs = new References()
-  const scoped = Array.from(children.values()).includes(type) || type === 'Workflow' || (type === 'QuickAction' && name.includes('.'))
+  const scoped = Array.from(children.values()).includes(type) ||
+    ['Workflow', 'SharingRules', 'AssignmentRules', 'AutoResponseRules', 'EscalationRules', 'MatchingRules'].includes(type) ||
+    (['ApprovalProcess', 'DuplicateRule', 'QuickAction'].includes(type) && name.includes('.'))
   const owner = scoped ? name.split('.')[0] : undefined
   refs.add(owner, 'contains', root.lineNumber ?? 1, 'CustomObject')
   xmlReferences(root, refs, owner, children)
@@ -107,10 +120,19 @@ export function parse(path: string, content: string): Component[] {
   if (!file.xml) {
     const refs = new References()
     if (type === 'ApexPage' || type === 'ApexComponent') visualforce(content, refs)
+    else if (type === 'EmailTemplate') emailReferences(content, refs)
     else sourceReferences(content, refs, path)
-    return [{ type, name, ...refs.result(name, type) }]
+    const testClass = type === 'ApexClass' && isTestClass(codeOnly(content))
+    return [{ type, name, ...refs.result(name, type), ...testClass && { testClass } }]
   }
   const root = documentRoot(content, type)
+  if (type === 'CustomLabels') {
+    return Array.from(root.children).flatMap(child => {
+      const local = value(child, 'fullName')
+      if (child.localName !== 'labels' || !local || !/^\w+$/.test(local)) return []
+      return [{ type: 'CustomLabel', name: local, references: [], evidence: [] }]
+    })
+  }
   const result = [component(type, name, root)]
   if (type === 'CustomObject') {
     for (const child of Array.from(root.children)) {

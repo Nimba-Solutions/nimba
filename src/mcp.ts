@@ -1,3 +1,4 @@
+import { analysisFields, changeFields, flowCheckFields, testFields } from './grounding/query.js'
 import { cycleFields, dependencyFields, historyFields, impactFields, searchFields, type MetadataRequest, type MetadataResult } from './grounding/query.js'
 import { redact } from './services/redact.js'
 import { feedbackFields } from './feedback/index.js'
@@ -143,6 +144,7 @@ async function metadataAnswer(request: MetadataRequest, signal: AbortSignal, log
     const totals = { nodes: nodes.length, edges: edges.length, move: plan?.move.length, shared: plan?.shared.length,
       external: plan?.external.length, consumers: plan?.consumers.length, access: plan?.access.length,
       ui: plan?.ui.length, blockers: plan?.blockers.length, partialFiles: coverage?.fallback.length,
+      prerequisites: plan?.prerequisites?.length, uncertain: plan?.prerequisites?.filter(row => row.state !== 'present').length,
       orgChecked: comparison?.checked.length, matched: comparison?.matched.length,
       orgOnly: comparison?.orgOnly.length, sourceOnly: comparison?.sourceOnly.length, inactive: comparison?.inactive.length }
     const names = new Map(nodes.map(n => [n.id, n.name]))
@@ -167,6 +169,22 @@ async function metadataAnswer(request: MetadataRequest, signal: AbortSignal, log
 }
 
 function inspectTools(server: McpServer) {
+  server.registerTool('metadata_check_flows', {
+    description: 'Check Flow execution paths, access and portability. Comparing findings with a Git revision requires permission to run Git.',
+    inputSchema: flowCheckFields, annotations: readOnly,
+  }, (request, call) => answer(() => metadataAnswer({ checkFlows: true, ...request }, call.signal)))
+  server.registerTool('metadata_changes', {
+    description: 'Compare a local Git revision with the worktree. Find affected Apex tests, removed paths and unindexed changes. Requires permission to run Git.',
+    inputSchema: changeFields, annotations: readOnly,
+  }, (request, call) => answer(() => metadataAnswer(request, call.signal)))
+  server.registerTool('metadata_tests', {
+    description: 'Find Apex tests that may exercise changed components. Returns reference paths and uncertainty. Dynamic callers may be missing.',
+    inputSchema: testFields, annotations: readOnly,
+  }, (request, call) => answer(() => metadataAnswer(request, call.signal)))
+  server.registerTool('metadata_hotspots', {
+    description: 'Rank Salesforce components by coupling. Compare direct and transitive callers and prerequisites.',
+    inputSchema: analysisFields, annotations: readOnly,
+  }, (request, call) => answer(() => metadataAnswer({ hotspots: true, ...request }, call.signal)))
   server.registerTool('metadata_dependencies', {
     description: 'Trace Salesforce dependencies to source lines. Set org to compare direct references with a connected org. Set plan to preview a package extraction. Dynamic references can be missed.',
     inputSchema: dependencyFields, annotations: readOnly,

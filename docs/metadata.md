@@ -43,6 +43,37 @@ Nimba parses Apex and inline SOQL, including nested queries. For example, it use
 
 Traversal stops at ambiguous names, recognized dynamic calls and missing targets. Check the cited code and the coverage warnings before removing a component. If Apex parsing fails, Nimba flags the file and scans its text for likely references.
 
+## Check Flow changes
+
+```sh
+nimba metadata check-flows
+nimba metadata check-flows --since origin/main --fail-on new --json
+```
+
+Check for queries and record writes inside loops, missing fault paths, hardcoded record IDs, possible recursive updates and execution without record sharing. Each finding includes the file and line. Nimba shows the element name when it can safely do so. Review the Flow’s entry conditions before changing how it runs.
+
+By default, findings leave the exit code unchanged. Use `--fail-on all` to fail on any finding. With `--since`, Nimba compares each rule and element in the same file at the selected Git revision. Moving an element to another line preserves its status. Renaming a file or element can make a finding appear new.
+
+`--fail-on new` checks every finding, including those beyond the display limit. A missing revision or an unreadable Flow stops the scan. Agents can use `metadata_check_flows` with an optional `since` revision.
+
+Use `--limit 100` to see up to 100 findings. Add `--offset 100` for the next page.
+
+## Find affected tests
+
+```sh
+nimba metadata tests RenewalService
+nimba metadata changes origin/main
+nimba metadata hotspots --type ApexClass
+```
+
+`tests` traces callers back to Apex tests and shows the path that connects each test to your selection. A possible match can depend on a trigger firing or on which component a reference resolves to. Test helpers can appear along the path. Only classes with test methods appear as results.
+
+`changes` compares a Git revision with your working tree, including untracked files. It requires Git and permission to run external tools under the `scripts` setting. Use a merge base as the revision if the branch has diverged. Check the warnings for deleted components and files the index could not read. Dynamic references can hide affected tests, so keep your full regression suite in CI.
+
+`hotspots` multiplies the number of transitive callers by the number of transitive prerequisites. Use the highest scores to find components that connect many parts of the project. All three commands accept `--depth` to limit traversal to 1–10 levels and `--limit` to set the result count.
+
+Agents can use `metadata_tests`, `metadata_changes` and `metadata_hotspots`. The SDK accepts `{ tests: ['RenewalService'] }`, `{ base: 'origin/main' }` or `{ hotspots: true }`.
+
 ## Compare dependencies with an org
 
 Run this command in a Nimba project with a connected org named `dev`.
@@ -63,6 +94,25 @@ For a Flow, Nimba checks the active version. If none is active, it checks the la
 | Inactive Flow versions | Check the version number before changing a field that a draft or retired Flow uses. |
 
 Salesforce’s [beta dependency query](https://developer.salesforce.com/docs/platform/api-tooling/references/tooling-objects/tooling-metadatacomponentdependency.html) excludes reports. Check the warnings for components Nimba could not match. Neither source can establish that deletion is safe.
+
+With `--org` and `--plan`, Nimba checks prerequisites outside the proposed move when it knows their names and types. If the record schema hides a custom field, Nimba checks the Metadata API too. Under **Destination · not visible**, verify permissions before adding the component. **Destination · unknown** means the listing may be incomplete or Nimba lacks a check for that type. A component can exist in the destination and still require a package dependency.
+
+### Include report references
+
+Export this query as CSV through the Salesforce Bulk API. Keep all eight column headers.
+
+```sql
+SELECT MetadataComponentId, MetadataComponentName, MetadataComponentType,
+       MetadataComponentNamespace, RefMetadataComponentId, RefMetadataComponentName,
+       RefMetadataComponentType, RefMetadataComponentNamespace
+FROM MetadataComponentDependency
+```
+
+```sh
+nimba metadata dependencies Contract.Renewal_Date__c --bulk dependencies.csv
+```
+
+Use `--bulk` in place of `--org`. The file provides evidence for the rows it contains. Missing rows tell you nothing about whether a reference exists. For a local selection, you can also pass a source file path to include all components in that file.
 
 ## Preview a package extraction
 

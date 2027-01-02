@@ -1,9 +1,10 @@
 # Run logs and automatic fixes
 
-
 ## Local metadata
 
-`metadata dependencies --org` sends component identifiers to the selected Salesforce org. Exported maps and manifests can reveal internal names, relationships and file paths. Keep them with your project’s private records. The `validate_extraction` task sends the selected source to a scratch org for validation.
+`nimba metadata dependencies --org` sends component identifiers to the selected Salesforce org. Adding `--plan` reads schema and metadata listings from that org to check prerequisites. The `validate_extraction` task sends the selected source to a scratch org for validation.
+
+The `--bulk` option reads a local CSV export containing Salesforce component IDs and names. Keep it out of version control. Store exported maps and manifests with your project’s private records because they can reveal internal names, relationships and file paths.
 
 By default, metadata commands save a separate index for each checkout under `~/.nimba/metadata`. It can contain paths, content hashes, component names, types, labels, field help text, descriptions, typed references and source line numbers. Full source files, org responses and Git history stay out of this index.
 

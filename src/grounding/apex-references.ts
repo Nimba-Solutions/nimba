@@ -27,6 +27,7 @@ function scopeOf(code: string): Scope {
   return { types: new Map(), local: name => isApexBuiltin(name) || locals.has(name.toLowerCase()) }
 }
 export const dynamic = [
+  'HttpRequest.setEndpoint', 'Flow.externalService', 'Flow.outboundMessage',
   'Database.query', 'Database.queryWithBinds', 'Database.countQuery', 'Database.countQueryWithBinds',
   'Database.getQueryLocator', 'Database.getQueryLocatorWithBinds', 'Search.query', 'Type.forName',
   'Schema.getGlobalDescribe', 'Schema.describeSObjects', 'Flow.Interview.createInterview', 'import',

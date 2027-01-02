@@ -39,7 +39,7 @@ export function soql(node: FieldNameContext, a: Api, refs: References) {
   const line = node.start.line
   const path = owners(query, a)
   if (node.parentCtx === from) {
-    if (path.length) relationship(refs, [...path, source], line, 'child-query')
+    if (path.length) relationship(refs, [...path, source], line, 'child-object')
     else if (parts.length > 1 || from.fieldName(0) !== node) relationship(refs, parts, line)
     else refs.add(source, 'reads', line, 'CustomObject')
     return

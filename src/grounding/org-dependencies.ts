@@ -1,47 +1,23 @@
-import { z } from 'zod'
 import { NimbaError } from '../errors.js'
 import { throwIfCancelled } from '../salesforce/guards.js'
 import type { Org } from '../salesforce/org.js'
 import { quote } from '../salesforce/soql.js'
-import { sensitiveSource } from '../services/redact.js'
-import { componentId, fieldNames, flowNames, resolveSeed, tooling } from './org-components.js'
+import { dependencyColumns, invalid, readDependency, type Endpoint, type Pair } from './org-reference.js'
+import { componentId, fieldNames, flowNames, resolveSeed } from './org-components.js'
+import { dependencyRows, type DependencyBudget } from './org-partitions.js'
 import type { OrgComponent, OrgEvidence, OrgReference, Vertex } from './report.js'
 
-const names = ['Id', 'Type', 'Name', 'Namespace']
-const columns = ['', 'Ref'].flatMap(prefix => names.map(field => prefix + 'MetadataComponent' + field)).join(', ')
-const label = z.string().min(1).max(512).regex(/^[^\p{Cc}\p{Cf}]+$/u).refine(value => !sensitiveSource(value))
-const endpoint = z.object({
-  id: z.string().min(1).max(255).nullable(), name: label, type: label, namespace: label.nullable(),
-})
-type Endpoint = z.infer<typeof endpoint>
-type Pair = { from: Endpoint; to: Endpoint }
+const columns = dependencyColumns.join(', ')
 type Selection = Map<string, OrgComponent>
 
-function invalid() {
-  return new NimbaError('METADATA_ORG_REFERENCE', 'Salesforce returned an incomplete or unrelated dependency. Check access to the selected component.')
-}
-
-function read(row: unknown, prefix: 'MetadataComponent' | 'RefMetadataComponent'): Endpoint {
-  const data = z.record(z.string(), z.unknown()).safeParse(row)
-  if (!data.success) throw invalid()
-  const values = data.data
-  const result = endpoint.safeParse({
-    id: values[prefix + 'Id'], name: values[prefix + 'Name'], type: values[prefix + 'Type'],
-    namespace: values[prefix + 'Namespace'],
-  })
-  if (!result.success) throw invalid()
-  return result.data
-}
-
-async function query(org: Org, id: string, incoming: boolean, signal?: AbortSignal) {
+async function query(org: Org, id: string, incoming: boolean, budget: DependencyBudget, signal?: AbortSignal) {
   const filter = incoming ? 'RefMetadataComponentId' : 'MetadataComponentId'
-  const rows = await tooling(org, `SELECT ${columns} FROM MetadataComponentDependency WHERE ${filter} = ${quote(id)}`, signal)
-  return rows.map(row => {
-    const from = read(row, 'MetadataComponent')
-    const to = read(row, 'RefMetadataComponent')
+  const soql = `SELECT ${columns} FROM MetadataComponentDependency WHERE ${filter} = ${quote(id)}`
+  return dependencyRows(org, soql, incoming, row => {
+    const { from, to } = readDependency(row)
     if ((incoming ? to : from).id !== id) throw invalid()
     return { from, to }
-  })
+  }, budget, signal)
 }
 
 async function qualify(org: Org, pairs: Pair[], known: Selection, warnings: Set<string>, signal?: AbortSignal) {
@@ -84,10 +60,11 @@ export async function orgDependencies(org: Org, seeds: Vertex[], direction: 'use
   if (seeds.length < 1 || seeds.length > 10) {
     throw new NimbaError('METADATA_ORG_SELECTION', 'Select 1 to 10 components for an org dependency check.')
   }
-  const warnings = new Set(['Salesforce’s beta dependency query excludes reports. Missing references do not prove a component is unused.'])
+  const warnings = new Set(['Salesforce’s beta Tooling API dependency query excludes reports. Missing references do not prove a component is unused.'])
   const checked: string[] = []
   const known: Selection = new Map()
   const pairs: Pair[] = []
+  const budget = { queries: 32, rows: 5000 }
   for (const seed of seeds) {
     const match = await resolveSeed(org, seed, signal)
     if (match.id === undefined) {
@@ -97,9 +74,13 @@ export async function orgDependencies(org: Org, seeds: Vertex[], direction: 'use
     if (known.has(match.id)) throw new NimbaError('METADATA_ORG_AMBIGUOUS', 'Several local components match one org component. Select one package.')
     if ('note' in match && match.note) warnings.add(match.note)
     known.set(match.id, match.component)
-    if (direction !== 'used-by') pairs.push(...await query(org, match.id, false, signal))
-    if (direction !== 'uses') pairs.push(...await query(org, match.id, true, signal))
-    if (pairs.length > 5000) throw new NimbaError('METADATA_ORG_LIMIT', 'More than 5,000 dependency rows matched. Select fewer components.')
+    for (const incoming of [false, true]) {
+      if (direction === (incoming ? 'uses' : 'used-by')) continue
+      const before = budget.queries
+      pairs.push(...await query(org, match.id, incoming, budget, signal))
+      const extra = before - budget.queries
+      if (extra) warnings.add(`Salesforce capped the ${incoming ? 'incoming' : 'outgoing'} references for ${seed.type} ${seed.name}. Nimba checked both sides of each split in ${extra} additional Tooling API queries.`)
+    }
     checked.push(seed.id)
   }
   const references = await qualify(org, pairs, known, warnings, signal)

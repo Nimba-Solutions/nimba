@@ -21,6 +21,7 @@ export function contextObject(root: Element, owner?: string) {
     case 'QuickAction': return value(root, 'targetObject') ?? owner
     case 'Report': return /^CustomEntity\$(\w+)/.exec(value(root, 'reportType') ?? '')?.[1]
     case 'ReportType': return value(root, 'baseObject')
+    case 'RestrictionRule': return value(root, 'targetEntity')
     default: return owner
   }
 }
@@ -53,10 +54,6 @@ export function usage(context: Leaf, key: string, text: string, line: number, re
     }
     return true
   }
-  if (source === 'Flow' && key === 'actionName' && value(node, 'actionType') === 'flow') {
-    refs.add(text, 'calls', line, 'Flow', 'action')
-    return true
-  }
   if (source === 'ListView' || source === 'listViews') {
     if (key === 'columns' || (key === 'field' && parent === 'filters')) {
       refs.add(reportField(text, object), 'reads', line, 'CustomField', key === 'columns' ? 'column' : 'filter')
@@ -87,14 +84,6 @@ export function usage(context: Leaf, key: string, text: string, line: number, re
 function actions({ source, node, object }: Leaf, key: string, text: string, line: number, refs: References) {
   if (source === 'CustomTab' && key === 'page') {
     refs.add(text, 'ui', line, 'ApexPage', 'tab')
-    return true
-  }
-  if (source === 'Workflow') {
-    if (key === 'field') {
-      const update = node.localName === 'fieldUpdates'
-      refs.add(reportField(text, object), update ? 'writes' : 'reads', line, 'CustomField', update ? 'update' : 'criteria')
-    } else if (key === 'template') refs.add(text, 'ui', line, 'EmailTemplate', 'template')
-    else return false
     return true
   }
   if (source !== 'QuickAction') return false

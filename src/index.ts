@@ -1,4 +1,5 @@
 export type { DependencyReport, Vertex, Link, Extraction, OrgComparison, OrgReference, ScanCoverage } from './grounding/report.js'
+export type { TestSelection, Hotspots } from './grounding/query.js'
 export type { MetadataRequest, MetadataItem, MetadataResult, PackageCycle } from './grounding/query.js'
 export type { NimbaPluginApi, PluginAction } from './daemon/plugins.js'
 export { listPlugins, managePlugins, pluginView } from './plugins.js'

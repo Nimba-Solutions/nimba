@@ -15,7 +15,7 @@ function modulePath(value: string, refs: References, line: number) {
 }
 
 // Mask comments and string literals without moving any offsets or line breaks.
-function codeOnly(source: string, imported?: (value: string, index: number) => void) {
+export function codeOnly(source: string, imported?: (value: string, index: number) => void) {
   const ignored = /\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\r\n]*|'(?:\\[\s\S]|[^'\\])*(?:'|$)|"(?:\\[\s\S]|[^"\\])*(?:"|$)|`(?:\\[\s\S]|[^`\\])*(?:`|$)/g
   return source.replace(ignored, (token: string, index: number) => {
     if (imported && /^['"]/.test(token) && /\b(?:from|import)\s*$/.test(source.slice(Math.max(0, index - 80), index))) {
@@ -23,16 +23,6 @@ function codeOnly(source: string, imported?: (value: string, index: number) => v
     }
     return mask(token)
   })
-}
-
-export function formulaReferences(source: string, refs: References, first: number, object?: string) {
-  const code = codeOnly(source)
-  const line = lineNumbers(source, first)
-  for (const match of code.matchAll(/\b(?:(\w+)\.)?(\w+__c)\b/gi)) {
-    const [, parent, field] = match
-    const owner = parent === 'Record' || parent === 'Record__Prior' ? object : parent ?? object
-    refs.add(owner && !owner.endsWith('__r') ? owner + '.' + field : field, 'reads', line(match.index), 'CustomField')
-  }
 }
 
 function templateReferences(source: string, refs: References) {
