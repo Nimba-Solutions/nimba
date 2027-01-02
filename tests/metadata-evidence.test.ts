@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
@@ -79,7 +79,7 @@ it('keeps only typed evidence and safe dynamic markers in the restored snapshot'
       { reference: 'Database.queryWithBinds', kind: 'dynamic', line: 4 },
       { reference: 'Flow.Interview.createInterview', kind: 'dynamic', line: 5 },
     ]))
-    const raw = await readFile((await snapshot(root))!, 'utf8')
+    const raw = await readFile((await snapshot(await realpath(root)))!, 'utf8')
     expect(raw).not.toMatch(/Private__c|HiddenFlow|bindings/)
     expect(raw).toContain('Database.queryWithBinds')
     vi.resetModules()
