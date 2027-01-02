@@ -12,7 +12,7 @@ const filters = {
 }
 export const searchFields = {
   query: term.describe('Keywords or API name. Use semantic for a description of intent.'),
-  semantic: z.boolean().optional().describe('Rank local source with the configured local embedding model. Cannot be combined with org.'),
+  semantic: z.boolean().optional().describe('Combine local Ollama embeddings with keyword, object and package matches. Cannot be combined with org.'),
   ...filters,
   object: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,254}$/).optional().describe('Limit to fields of one object'),
   org: term.optional().describe('Also compare visible fields in this existing org. Requires object.'),
@@ -32,11 +32,12 @@ export const metadataRequest = z.union([
 export type MetadataRequest = z.infer<typeof metadataRequest>
 export type MetadataItem = {
   type: string; name: string; package?: string; paths: string[]
-  label?: string; description?: string; dataType?: string
+  label?: string; description?: string; help?: string; dataType?: string
   orgField?: { name: string; label: string; dataType: string } | null
   via?: string
   ambiguous?: boolean
   similarity?: number
+  rankScore?: number
 }
 export type Entry = { item: MetadataItem; references: Set<string>; referencePaths?: Map<string, string> }
 export type Matches = {

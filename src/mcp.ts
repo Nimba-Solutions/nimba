@@ -133,8 +133,8 @@ function takeStdout(): Writable {
   return new Writable({ write: (chunk: Buffer, _encoding, done) => { send(chunk, done) } })
 }
 
-async function metadataAnswer(request: MetadataRequest, signal: AbortSignal) {
-  const result = await invoke<MetadataResult>(process.cwd(), { kind: 'metadata', request }, { signal })
+async function metadataAnswer(request: MetadataRequest, signal: AbortSignal, logger?: Logger) {
+  const result = await invoke<MetadataResult>(process.cwd(), { kind: 'metadata', request }, { signal, logger })
   let text = JSON.stringify(result)
   const records = result.scope === 'git-history' ? result.commits : result.scope === 'package-cycles' ? result.cycles : result.items
   while (text.length > resultLimit && records.length > 1) {
@@ -156,13 +156,13 @@ function inspectTools(server: McpServer) {
     inputSchema: historyFields, annotations: readOnly,
   }, ({ name, ...fields }, call) => answer(() => metadataAnswer({ history: name, ...fields }, call.signal)))
   server.registerTool('search_metadata', {
-    description: 'Find existing Salesforce components by keyword or API name. Searches saved project files. Specify org and object together to include visible org fields.',
+    description: 'Find Salesforce components in saved project files by keyword, API name or meaning (semantic=true). Specify org and object together to include visible org fields.',
     inputSchema: searchFields, annotations: readOnly,
-  }, (request, call) => answer(() => metadataAnswer(request, call.signal)))
+  }, (request, call) => answer(() => metadataAnswer(request, call.signal, progressLogger(call))))
   server.registerTool('metadata_impact', {
     description: 'Find potential uses of a component in local source. Static references can miss dynamic code and include ambiguous matches.',
     inputSchema: impactFields, annotations: readOnly,
-  }, (request, call) => answer(() => metadataAnswer(request, call.signal)))
+  }, (request, call) => answer(() => metadataAnswer(request, call.signal, progressLogger(call))))
   server.registerTool('search', {
     description: 'List the tasks and flows of this Nimba project, or those that match a text.',
     inputSchema: { text: z.string().optional() },

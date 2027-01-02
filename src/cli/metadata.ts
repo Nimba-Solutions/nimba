@@ -8,7 +8,7 @@ type Flags = { json?: boolean; org?: string; depth?: string; limit?: string }
 function summary(item: MetadataItem): [string, string] {
   const { orgField, package: owner, label, dataType, via, ambiguous } = item
   const details = [item.type, owner, label, dataType, via && (ambiguous ? 'possible use of ' : 'uses ') + via]
-  if (item.similarity !== undefined) details.push('similarity ' + item.similarity.toFixed(3))
+  if (item.rankScore !== undefined) details.push('score ' + item.rankScore.toFixed(3))
   if (orgField === null) details.push('not visible in org')
   if (orgField) details.push(owner ? 'org · ' + orgField.label + ' · ' + orgField.dataType : 'org only')
   return [item.name, [details.filter(Boolean).join(' · '), ...item.paths, item.description].filter(Boolean).join('\n')]
@@ -45,7 +45,7 @@ async function run(key: { name: string } | { query: string } | { cycles: true } 
 export function metadataCommands(program: Command) {
   const group = program.command('metadata').description('Search Salesforce metadata and trace references.')
   const search = group.command('search <query>').description('Find components in saved project files.')
-    .option('--semantic', 'Rank local components with the configured Ollama embedding model.')
+    .option('--semantic', 'Combine keyword and context matches with local Ollama embeddings.')
     .option('--object <name>', 'Search fields of one object.')
     .option('--org <alias>', 'Include visible org fields for --object.')
     .action((query: string, flags: Flags) => run({ query }, flags))

@@ -8,6 +8,7 @@ export type Component = {
   name: string
   label?: string
   description?: string
+  help?: string
   dataType?: string
   references: string[]
 }
@@ -104,8 +105,10 @@ function component(type: string, name: string, root: Element): Component {
   xmlReferences(root, refs, owner)
   const label = value(root, 'label') ?? value(root, 'masterLabel')
   const description = value(root, 'description')
+  const help = type === 'CustomField' && value(root, 'inlineHelpText')
   const dataType = type === 'CustomField' ? value(root, 'type') : undefined
-  return { type, name, references: refs.list(name), ...label && { label }, ...description && { description }, ...dataType && { dataType } }
+  return { type, name, references: refs.list(name), ...label && { label }, ...description && { description },
+    ...help && { help }, ...dataType && { dataType } }
 }
 
 export function parse(path: string, content: string): Component[] {
