@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { ClientId } from '@db-lyon/flowkit/clients'
 import { applyFilePlan, type FileChange } from '@db-lyon/flowkit/onboarding'
 import { NimbaError } from '../../errors.js'
+import { groundingGuide } from '../../grounding/instructions.js'
 import { feedbackMode, setFeedbackMode } from '../../feedback/index.js'
 import { planImport } from '../../import/index.js'
 import { configFromSfdx, filesOf, projectName } from '../new-project.js'
@@ -19,7 +20,7 @@ export function projectKind(root: string) {
   return has('nimba.yml') ? 'Nimba' : has('cumulusci.yml') ? 'CumulusCI' : has('sfdx-project.json') ? 'Salesforce DX' : 'New project'
 }
 
-const instructions = `<!-- nimba:begin -->
+const original = `<!-- nimba:begin -->
 ## Salesforce development
 
 Inspect flows with plan_flow in plan mode or search and describe in owner mode. Check the target org and write policy before changing Salesforce. Prefer the project's own flows. Use a scratch org for experiments.
@@ -27,6 +28,8 @@ Inspect flows with plan_flow in plan mode or search and describe in owner mode. 
 In owner mode, use start_run and watch_run for authorized background work. Review interrupted runs before retrying a Salesforce write. Never include customer data, source or credentials in feedback.
 <!-- nimba:end -->
 `
+
+const instructions = original.replace('In owner mode,', groundingGuide + '\n\nIn owner mode,')
 
 const library = 'https://github.com/forcedotcom/sf-skills'
 const skills = `<!-- nimba:sf-skills:begin -->
@@ -51,6 +54,7 @@ function guide(root: string, path: string, options: Setup) {
   if (options.sfSkills || options.remove) blocks.push(skills)
   for (const template of blocks) {
     const block = template.replaceAll('\n', newline)
+    if (template === instructions) content = content.replace(original.replaceAll('\n', newline), block)
     const rest = content.replace(block, '')
     const opening = template.slice(0, template.indexOf('\n'))
     const closing = template.slice(template.lastIndexOf('<!--')).trim()

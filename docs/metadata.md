@@ -72,7 +72,11 @@ Org results stay out of the local index. [Salesforce’s hosted Metadata Groundi
 
 ## Use an agent or the SDK
 
-In owner mode, ask your agent to use `search_metadata` to find a field and `metadata_impact` to trace its uses. Both tools default to local source. An org comparison requires both `org` and `object`. The agent receives matching names, descriptions and paths. Review the client’s data policy before sharing project metadata.
+In owner mode, Nimba instructs MCP clients to check local metadata before editing Salesforce source. The client decides whether to call `search_metadata`. For local components among the first three results, `uses` lists direct dependencies and `usedBy` lists components that reference them. Each direction includes a total and up to three examples with source paths. An ambiguous name can match several components. Check the cited file before acting on it.
+
+Use `metadata_impact` for deeper checks before renaming or deleting a component. An org comparison requires both `org` and `object`. Review your client’s data policy before sharing names, descriptions and paths.
+
+Set `context: false` to omit references from MCP search. In the CLI, request them with `nimba metadata search Contract.Renewal_Date__c --context`. A question mark flags an ambiguous reference. Add `--json` for reference paths. In the SDK, pass `context: true`.
 
 Use `metadata_history` for recent commits and `metadata_cycles` for package dependencies. Set `semantic` to true on `search_metadata` to use your configured embedding model.
 
@@ -89,6 +93,12 @@ const cycles = await project.metadata({ cycles: true })
 ```
 
 Search and impact return up to 10 results by default. Use `--limit` or `limit` to request up to 100. Check `truncated` before relying on a JSON result. MCP can return fewer matches to fit the response size limit.
+
+## Benchmark search quality
+
+From a Nimba source checkout, run `npm run benchmark:metadata` for the offline regression test. It uses a simulated embedding service. For the same 15 questions against the configured local model, run `npm run benchmark:metadata:ollama`. Both use synthetic Salesforce fields across three packages.
+
+The report shows the fraction of questions with the expected field first or in the top three. Mean reciprocal rank (`mrr10`) gives a first result one point, a second result half a point and results outside the top ten zero. The report lists questions that missed first place.
 
 ## Coverage and freshness
 

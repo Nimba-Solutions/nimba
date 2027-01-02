@@ -9,6 +9,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import type { RequestHandlerExtra } from '@modelcontextprotocol/sdk/shared/protocol.js'
 import type { CallToolResult, ServerNotification, ServerRequest } from '@modelcontextprotocol/sdk/types.js'
+import { groundingGuide } from './grounding/instructions.js'
 import { z } from 'zod'
 import { connect, history, invoke, jobsFor, review, writesFor, start, watch, watchFields } from './daemon/client.js'
 import { startFields } from './daemon/run.js'
@@ -33,7 +34,7 @@ export async function serveMcp(access: 'plan' | 'owner' = 'owner'): Promise<void
   const limited = access === 'plan' || process.env.NIMBA_SESSION_FILE !== undefined
   const instructions = limited
     ? 'Observe runs with list_runs, run_status and watch_run. If plan_flow is available, inspect declared steps without executing them. Refer decisions to the owner.'
-    : 'Use search and describe to inspect project tasks and flows. Use list_actions for registered Salesforce operations. Confirm the target and write policy before changes. Prefer a matching project flow to a custom script. Use start_run and watch_run for background work. After interruption use review_run before repeating a write. Preview missing capabilities with feedback without including org data.'
+    : groundingGuide + ' Use search and describe to inspect project tasks and flows. Use list_actions for registered Salesforce operations. Confirm the target and write policy before changes. Prefer a matching project flow to a custom script. Use start_run and watch_run for background work. After interruption use review_run before repeating a write. Preview missing capabilities with feedback without including org data.'
   const server = new McpServer({ name: 'nimba', version }, { instructions })
   if (process.env.NIMBA_SESSION_FILE !== undefined) {
     const { mode } = await (await connect()).authority<{ mode: string }>({ kind: 'whoami' })
@@ -158,7 +159,7 @@ function inspectTools(server: McpServer) {
   server.registerTool('search_metadata', {
     description: 'Find Salesforce components in saved project files by keyword, API name or meaning (semantic=true). Specify org and object together to include visible org fields.',
     inputSchema: searchFields, annotations: readOnly,
-  }, (request, call) => answer(() => metadataAnswer(request, call.signal, progressLogger(call))))
+  }, (request, call) => answer(() => metadataAnswer({ ...request, context: request.context ?? true }, call.signal, progressLogger(call))))
   server.registerTool('metadata_impact', {
     description: 'Find potential uses of a component in local source. Static references can miss dynamic code and include ambiguous matches.',
     inputSchema: impactFields, annotations: readOnly,

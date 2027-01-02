@@ -4,10 +4,10 @@ Connect a coding agent to a Salesforce project. Inspect org data, change metadat
 
 ## Get started
 
-Install [Nimba v0.0.6](https://github.com/Nimba-Solutions/nimba/releases/tag/v0.0.6) with Node.js 22.18 or later and npm.
+Install [Nimba v0.0.7](https://github.com/Nimba-Solutions/nimba/releases/tag/v0.0.7) with Node.js 22.18 or later and npm.
 
 ```sh
-npm install -g --ignore-scripts https://github.com/Nimba-Solutions/nimba/releases/download/v0.0.6/nimba-0.0.6.tgz
+npm install -g --ignore-scripts https://github.com/Nimba-Solutions/nimba/releases/download/v0.0.7/nimba-0.0.7.tgz
 ```
 
 Open a trusted Salesforce project or an empty folder. The [setup wizard](docs/setup.md) detects Salesforce DX, CumulusCI and existing Nimba projects.

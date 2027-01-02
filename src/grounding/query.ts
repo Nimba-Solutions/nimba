@@ -11,6 +11,7 @@ const filters = {
   limit: z.int().min(1).max(100).optional(),
 }
 export const searchFields = {
+  context: z.boolean().optional().describe('Include direct local references for the first three matches. Enabled by default in MCP.'),
   query: term.describe('Keywords or API name. Use semantic for a description of intent.'),
   semantic: z.boolean().optional().describe('Combine local Ollama embeddings with keyword, object and package matches. Cannot be combined with org.'),
   ...filters,
@@ -30,7 +31,10 @@ export const metadataRequest = z.union([
   z.strictObject({ cycles: z.literal(true), ...cycleFields }),
 ])
 export type MetadataRequest = z.infer<typeof metadataRequest>
+export type Related = { name: string; type: string; package?: string; path: string; ambiguous: boolean }
+export type Neighbors = { total: number; examples: Related[] }
 export type MetadataItem = {
+  references?: { uses: Neighbors; usedBy: Neighbors }
   type: string; name: string; package?: string; paths: string[]
   label?: string; description?: string; help?: string; dataType?: string
   orgField?: { name: string; label: string; dataType: string } | null
