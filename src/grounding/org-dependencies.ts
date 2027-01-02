@@ -4,7 +4,7 @@ import { throwIfCancelled } from '../salesforce/guards.js'
 import type { Org } from '../salesforce/org.js'
 import { quote } from '../salesforce/soql.js'
 import { sensitiveSource } from '../services/redact.js'
-import { componentId, fieldNames, resolveSeed, tooling } from './org-components.js'
+import { componentId, fieldNames, flowNames, resolveSeed, tooling } from './org-components.js'
 import type { OrgComponent, OrgEvidence, OrgReference, Vertex } from './report.js'
 
 const names = ['Id', 'Type', 'Name', 'Namespace']
@@ -46,13 +46,16 @@ async function query(org: Org, id: string, incoming: boolean, signal?: AbortSign
 
 async function qualify(org: Org, pairs: Pair[], known: Selection, warnings: Set<string>, signal?: AbortSignal) {
   const ids = new Set<string>()
+  const flows = new Set<string>()
   for (const { from, to } of pairs) {
     for (const end of [from, to]) {
       if (end.type === 'CustomField' && end.id && componentId.test(end.id) && !known.has(end.id)) ids.add(end.id)
+      if (end.type === 'Flow' && end.id && componentId.test(end.id) && !known.has(end.id)) flows.add(end.id)
     }
   }
   const fields = await fieldNames(org, [...ids], signal)
   for (const [key, field] of fields) known.set(key, field)
+  for (const [key, flow] of await flowNames(org, [...flows], signal)) known.set(key, flow)
   function component({ id, type, name, namespace }: Endpoint): OrgComponent {
     const found = id && known.get(id)
     if (found) {
@@ -60,6 +63,10 @@ async function qualify(org: Org, pairs: Pair[], known: Selection, warnings: Set<
       return found
     }
     if (type === 'CustomField') warnings.add('Some field IDs could not be matched to an object. Review unqualified field names in Salesforce.')
+    if (type === 'Flow') {
+      warnings.add('Some Flow versions could not be identified. Check access to Flow definitions.')
+      return { type, name, version: 'unknown', active: false, ...namespace && { namespace } }
+    }
     if (type === 'CustomObject' && !name.includes('__')) name += '__c'
     return { type, name, ...namespace && { namespace } }
   }
@@ -83,11 +90,12 @@ export async function orgDependencies(org: Org, seeds: Vertex[], direction: 'use
   const pairs: Pair[] = []
   for (const seed of seeds) {
     const match = await resolveSeed(org, seed, signal)
-    if (match.warning !== undefined) {
+    if (match.id === undefined) {
       warnings.add(match.warning)
       continue
     }
     if (known.has(match.id)) throw new NimbaError('METADATA_ORG_AMBIGUOUS', 'Several local components match one org component. Select one package.')
+    if ('note' in match && match.note) warnings.add(match.note)
     known.set(match.id, match.component)
     if (direction !== 'used-by') pairs.push(...await query(org, match.id, false, signal))
     if (direction !== 'uses') pairs.push(...await query(org, match.id, true, signal))

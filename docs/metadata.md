@@ -49,13 +49,16 @@ Run this command in a Nimba project with a connected org named `dev`.
 nimba metadata dependencies RenewalService --org dev --plan --html comparison.html
 ```
 
-Select up to ten Apex classes, triggers, custom objects, custom fields or Lightning web components. Nimba checks direct references for each component it can identify in the org. The `--depth` option applies only to local traversal. Open **Org comparison** in the map.
+Select up to ten Apex classes, triggers, Flows, custom objects, custom fields or Lightning web components. Nimba checks direct references for each component it can identify in the org. The `--depth` option applies only to local traversal. Open **Org comparison** in the map.
+
+For a Flow, Nimba checks the active version. If none is active, it checks the latest version and flags that choice. For example, if you select a field used by both an active Flow and a newer draft, the draft appears under **Inactive Flow versions**.
 
 | Result | What to check |
 | --- | --- |
 | Both | The source and org agree on the caller and target. See the local lines for each use. |
 | Local only | Check for undeployed edits or gaps in Salesforce reporting. |
 | Org only | Check for callers outside the checkout or changes made in the org. These references block the proposed extraction until reviewed. |
+| Inactive Flow versions | Check the version number before changing a field that a draft or retired Flow uses. |
 
 Salesforce’s [beta dependency query](https://developer.salesforce.com/docs/platform/api-tooling/references/tooling-objects/tooling-metadatacomponentdependency.html) excludes reports. Check the warnings for components Nimba could not match. Neither source can establish that deletion is safe.
 
@@ -185,10 +188,12 @@ The check fails if an expected reference is missing, a required component is abs
 
 Run `npm run benchmark:source-links -- path/to/project` to measure precision and recall against a separate reader. It checks list view columns and filters, permission fields and Visualforce controllers. It scores the references and their resolved targets separately. The scores apply only to the categories and files in the sample.
 
+To compare class dependencies against a separate analysis of the same checkout, run `npm run benchmark:class-graph -- path/to/project path/to/report.json`. Supply the JSON output of the Apex language server’s Batch `dependency-report` command. Nimba compares direct links between unnamespaced classes present in both graphs. Review excluded counts before interpreting agreement. The command fails on differences or an empty comparison.
+
 ## Coverage and freshness
 
 The daemon checks package directories on each request, including saved changes outside Git. After a restart it checks file contents against the [saved index](privacy.md#local-metadata) before reusing parsed components. It respects `.forceignore` and skips hidden paths, linked files, credential directories and files that match secret filters.
 
-Nimba indexes objects, fields, record types, field sets, validation rules, Apex classes and triggers, flows, Lightning web components, permission sets and groups, profiles, custom permissions, layouts, Lightning pages, tabs, apps, global value sets and custom metadata records. It also traces references in Visualforce pages and components, list views, reports, report types, dashboards, workflows and quick actions. Check the coverage summary for unsupported metadata files.
+Nimba indexes objects, fields, record types, field sets, validation rules, Apex classes and triggers, flows, Lightning web components, permission sets and groups, profiles, custom permissions, layouts, Lightning pages, tabs, apps, global value sets and custom metadata records. It also traces references in Visualforce pages and components, list views, reports, report types, dashboards, workflows, quick actions and custom buttons. Nimba traces Flow launches from relative Flow URLs, Lightning pages and Lightning web components. It flags dynamic Flow names in Lightning templates. Check the coverage summary for unsupported metadata files.
 
 A scan accepts up to 25,000 supported files, 4 MiB per file and 96 MiB total. If a scan exceeds a limit or encounters malformed supported XML, fix the file or narrow the scan with `.forceignore`. Changes to `.forceignore` also affect Salesforce source operations.

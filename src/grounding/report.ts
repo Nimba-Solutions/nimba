@@ -1,7 +1,12 @@
 import type { Evidence } from './parse.js'
 
 export type Vertex = { id: string; name: string; type: string; package: string; paths: string[] }
-export type OrgComponent = { type: string; name: string; namespace?: string }
+export type OrgComponent = { type: string; name: string; namespace?: string; version?: number | 'unknown'; active?: boolean }
+export function orgLabel({ namespace, type, name, version }: OrgComponent) {
+  const suffix = version === 'unknown' ? 'unknown version' : version && 'v' + version
+  return [namespace, type, name, suffix].filter(Boolean).join(' ')
+}
+
 export type OrgReference = { from: OrgComponent; to: OrgComponent }
 export type OrgEvidence = {
   references: OrgReference[]
@@ -13,6 +18,7 @@ export type OrgComparison = {
   matched: OrgReference[]
   sourceOnly: OrgReference[]
   orgOnly: OrgReference[]
+  inactive: OrgReference[]
   warnings: string[]
 }
 export type ScanCoverage = {

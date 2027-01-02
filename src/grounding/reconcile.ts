@@ -2,7 +2,7 @@ import type { Graph, OrgComparison, OrgComponent, OrgEvidence, OrgReference, Ver
 
 function identity(item: OrgComponent) {
   const type = item.type === 'StandardEntity' ? 'CustomObject' : item.type
-  return JSON.stringify([item.namespace ?? '', type, item.name].map(part => part.toLowerCase()))
+  return JSON.stringify([item.namespace ?? '', type, item.name, item.active === false ? String(item.version) : ''].map(part => part.toLowerCase()))
 }
 
 const key = ({ from, to }: OrgReference) => identity(from) + identity(to)
@@ -20,7 +20,12 @@ export function reconcile(graph: Graph, evidence: OrgEvidence, direction: 'uses'
   const checked = new Set(evidence.checked)
   const warnings = new Set(evidence.warnings)
   if (namespace) warnings.add('Namespaced org components stay separate from unqualified local names. Check package ownership before assuming a mismatch.')
-  const observed = new Map(evidence.references.map(pair => [key(pair), pair]))
+  const observed = new Map<string, OrgReference>()
+  const inactive: OrgReference[] = []
+  for (const pair of evidence.references) {
+    if ([pair.from, pair.to].some(item => item.active === false && typeof item.version === 'number')) inactive.push(pair)
+    else observed.set(key(pair), pair)
+  }
   const local = new Map<string, OrgReference>()
   for (const edge of graph.edges) {
     if (edge.resolution === 'unresolved' && checked.has(edge.from) && direction !== 'used-by' && edge.targetType === 'CustomObject') {
@@ -40,8 +45,11 @@ export function reconcile(graph: Graph, evidence: OrgEvidence, direction: 'uses'
   const matched: OrgReference[] = []
   const sourceOnly: OrgReference[] = []
   for (const [id, pair] of local) {
-    if (observed.delete(id)) matched.push(pair)
-    else sourceOnly.push(pair)
+    const org = observed.get(id)
+    if (org) {
+      matched.push(org)
+      observed.delete(id)
+    } else sourceOnly.push(pair)
   }
-  return { checked: [...checked], matched, sourceOnly, orgOnly: [...observed.values()], warnings: [...warnings] }
+  return { checked: [...checked], matched, sourceOnly, orgOnly: [...observed.values()], inactive, warnings: [...warnings] }
 }

@@ -12,7 +12,7 @@ import { kinds, validReference } from './evidence.js'
 import { dynamic } from './apex-references.js'
 
 export type Member = Component & { path: string }
-const version = 'salesforce-source-8'
+const version = 'salesforce-source-9'
 const safe = z.string().refine(value => !sensitiveSource(value))
 const schema = z.strictObject({
   type: safe, name: safe, path: z.string(), references: z.array(safe),

@@ -73,9 +73,36 @@ it('scopes custom fields by object and namespace, deduplicating pairs checked fr
     .toContain("DeveloperName = 'Free' AND NamespacePrefix = 'addon' AND EntityDefinition.QualifiedApiName = 'desk__Shift__c'")
 })
 
+const definition = { DeveloperName: 'Shift_Flow', NamespacePrefix: null,
+  ActiveVersionId: '301000000000001AAA', LatestVersionId: '301000000000002AAA' }
+
+it.each([true, false])('queries the active Flow version when available and otherwise the latest (active %s)', async active => {
+  const { org, received } = await local(({ soql }) => soql?.includes('FROM FlowDefinition')
+    ? records({ ...definition, ActiveVersionId: active ? definition.ActiveVersionId : null }) : records())
+  const report = await orgDependencies(org, [{ ...seed, type: 'Flow', name: definition.DeveloperName }], 'uses')
+  expect(report.checked).toEqual(['s'])
+  expect(received[1]?.soql).toContain(active ? definition.ActiveVersionId : definition.LatestVersionId)
+  expect(report.warnings.join(' ')).toContain(active ? 'the active version' : 'no active version')
+})
+
+it('distinguishes inactive Flow callers from active callers even when their display labels agree', async () => {
+  const ids = [definition.ActiveVersionId, definition.LatestVersionId]
+  const { org } = await local(({ soql }) => {
+    if (soql?.includes('FROM ApexClass')) return records(apex)
+    if (soql?.includes('FROM Flow WHERE')) return records(...ids.map((Id, i) => ({ Id, Definition: definition, VersionNumber: i + 1 })))
+    return records(...ids.map(MetadataComponentId => ({ ...incoming, MetadataComponentId, MetadataComponentType: 'Flow',
+      MetadataComponentName: 'Display label', MetadataComponentNamespace: null })))
+  })
+  const report = await orgDependencies(org, [seed], 'used-by')
+  expect(report.references.map(item => item.from)).toEqual([
+    { name: 'Shift_Flow', type: 'Flow', active: true, version: 1 },
+    { name: 'Shift_Flow', type: 'Flow', active: false, version: 2 },
+  ])
+})
+
 it('never scans by untrusted names or falls back to another namespace', async () => {
   const { org, received } = await local(() => records({ ...apex, NamespacePrefix: 'managed' }))
-  const result = await orgDependencies(org, [seed, { ...seed, type: 'Flow' }, { ...seed, name: "X' OR Name != 'A" }], 'both')
+  const result = await orgDependencies(org, [seed, { ...seed, type: 'Report' }, { ...seed, name: "X' OR Name != 'A" }], 'both')
   expect(result.checked).toEqual([])
   expect(result.warnings).toHaveLength(4)
   expect(received).toHaveLength(1)

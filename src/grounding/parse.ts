@@ -23,7 +23,7 @@ export type Component = {
 
 const children = new Map([
   ['fields', 'CustomField'], ['recordTypes', 'RecordType'], ['validationRules', 'ValidationRule'],
-  ['fieldSets', 'FieldSet'], ['listViews', 'ListView'],
+  ['fieldSets', 'FieldSet'], ['listViews', 'ListView'], ['webLinks', 'WebLink'],
 ])
 const formats = new Map([
   ['classes/cls', 'ApexClass'], ['triggers/trigger', 'ApexTrigger'], ['flows/flow', 'Flow'],
