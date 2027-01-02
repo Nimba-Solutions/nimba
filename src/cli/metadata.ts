@@ -1,4 +1,5 @@
 import type { Command } from 'commander'
+import { dependencyCommand } from './dependencies.js'
 import { invoke } from '../daemon/client.js'
 import { metadataRequest, type MetadataItem, type MetadataResult } from '../grounding/query.js'
 import { heading, print, printJson, runOptions, table, warn } from './terminal.js'
@@ -22,7 +23,7 @@ function summary(item: MetadataItem): [string, string] {
   return [item.name, [details.filter(Boolean).join(' · '), ...item.paths, item.description].filter(Boolean).join('\n')]
 }
 
-function render(result: MetadataResult) {
+function render(result: Exclude<MetadataResult, { scope: 'dependencies' }>) {
   if (result.scope === 'package-cycles') {
     if (!result.cycles.length) return print('No package cycles found in declared dependencies or resolved references.')
     for (const { packages, edges } of result.cycles) {
@@ -44,7 +45,7 @@ function render(result: MetadataResult) {
 
 async function run(key: { name: string } | { query: string } | { cycles: true } | { history: string }, { json, limit, depth, ...flags }: Flags) {
   const request = metadataRequest.parse({ ...key, ...flags, ...limit && { limit: Number(limit) }, ...depth && { depth: Number(depth) } })
-  const result = await invoke<MetadataResult>(process.cwd(), { kind: 'metadata', request }, runOptions(flags.org))
+  const result = await invoke<Exclude<MetadataResult, { scope: 'dependencies' }>>(process.cwd(), { kind: 'metadata', request }, runOptions(flags.org))
   if (json) return printJson(result)
   render(result)
   if (result.truncated) warn('More matches exist. Narrow the search or increase --limit.')
@@ -52,6 +53,7 @@ async function run(key: { name: string } | { query: string } | { cycles: true } 
 
 export function metadataCommands(program: Command) {
   const group = program.command('metadata').description('Search Salesforce metadata and trace references.')
+  dependencyCommand(group)
   const search = group.command('search <query>').description('Find components in saved project files.')
     .option('--context', 'Show direct references for the first three matches. A question mark indicates an ambiguous name.')
     .option('--semantic', 'Combine keyword and context matches with local Ollama embeddings.')

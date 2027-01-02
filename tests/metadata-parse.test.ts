@@ -9,13 +9,13 @@ const formula = `<fullName>Open__c</fullName><label>Open &amp; available</label>
 
 it('extracts the same typed fields from DX and Metadata API objects', () => {
   const dx = parse(field, '<CustomField>' + formula + '</CustomField>')
-  expect(dx).toEqual([{ type: 'CustomField', name: 'Shift__c.Open__c', label: 'Open & available',
+  expect(dx).toMatchObject([{ type: 'CustomField', name: 'Shift__c.Open__c', label: 'Open & available',
     description: 'Remaining slots', dataType: 'Number', references: ['Shift__c', 'Shift__c.Filled__c', 'Shift__c.Slots__c'] }])
   const md = parse('src/objects/Shift__c.object', `<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
     <fields>${formula}</fields><label>Shift</label></CustomObject>`)
-  expect(md.slice(1)).toEqual(dx)
+  expect(md.slice(1)).toEqual(dx.map(item => ({ ...item, evidence: item.evidence?.map(e => ({ ...e, line: e.line + 1 })) })))
   expect(parse(object + 'Shift__c.object-meta.xml', '<CustomObject><label>Shift</label></CustomObject>')).toEqual([md[0]])
-  expect(md[0]).toEqual({ name: 'Shift__c', type: 'CustomObject', label: 'Shift', references: [] })
+  expect(md[0]).toEqual({ name: 'Shift__c', type: 'CustomObject', label: 'Shift', references: [], evidence: [] })
 })
 
 it('tracks explicit permission grants and lookup targets without indexing arbitrary text', () => {
@@ -23,7 +23,8 @@ it('tracks explicit permission grants and lookup targets without indexing arbitr
     <label>Coordinator</label><classAccesses><apexClass>ShiftService</apexClass></classAccesses>
     <fieldPermissions><field>Shift__c.Open__c</field></fieldPermissions>
     <!-- <field>Wrong__c</field> --><description>token=private-value</description></PermissionSet>`)
-  expect(permission).toEqual({ name: 'Coordinator', type: 'PermissionSet', label: 'Coordinator',
+  expect(permission).not.toHaveProperty('description')
+  expect(permission).toMatchObject({ name: 'Coordinator', type: 'PermissionSet', label: 'Coordinator',
     references: ['ShiftService', 'Shift__c', 'Shift__c.Open__c'] })
   const [lookup] = parse(field, '<CustomField><type>Lookup</type><referenceTo>Contact</referenceTo></CustomField>')
   expect(lookup?.references).toEqual(['Contact', 'Shift__c'])
@@ -36,7 +37,7 @@ it('distinguishes Flow start fields from lookups, subflows and Apex actions', ()
     <recordLookups><object>Contact</object><filters><field>Active__c</field></filters></recordLookups>
     <actionCalls><actionName>AssignHelper</actionName><actionType>apex</actionType></actionCalls>
     <assignToReference>$Record.Name</assignToReference></Flow>`)
-  expect(flow).toEqual({ name: 'Assign', type: 'Flow',
+  expect(flow).toMatchObject({ name: 'Assign', type: 'Flow',
     references: ['AssignHelper', 'Contact', 'Contact.Active__c', 'Notify', 'Shift__c', 'Shift__c.Name', 'Shift__c.Open__c'] })
 })
 
@@ -53,7 +54,7 @@ it('recognizes Apex types and fields without treating strings or comments as cod
   expect(cls?.references).not.toContain('Filled__c')
   expect(JSON.stringify(cls)).not.toMatch(/Wrong|Other|Hidden|Foo|secret/)
   const [trigger] = parse('triggers/Schedule.trigger', 'trigger Schedule on Shift__c (before insert) { ShiftService.run(); }')
-  expect(trigger).toEqual({ type: 'ApexTrigger', name: 'Schedule', references: ['ShiftService', 'Shift__c'] })
+  expect(trigger).toMatchObject({ type: 'ApexTrigger', name: 'Schedule', references: ['ShiftService', 'Shift__c'] })
 })
 
 it('identifies LWC bundle imports, template tags and the master label by the same name', () => {
@@ -62,12 +63,12 @@ it('identifies LWC bundle imports, template tags and the master label by the sam
     import field from '@salesforce/schema/Shift__c.Open__c'
     // import other from 'c/other'
     import util from 'c/util'`)
-  expect(js).toEqual({ name: 'shiftList', type: 'LightningComponentBundle',
+  expect(js).toMatchObject({ name: 'shiftList', type: 'LightningComponentBundle',
     references: ['ShiftService', 'Shift__c', 'Shift__c.Open__c', 'util'] })
   expect(parse(base + 'html', '<template><!-- <c-wrong/> --><c-shift-row></c-shift-row></template>'))
-    .toEqual([{ ...js, references: ['shiftRow'] }])
+    .toEqual([{ ...js, references: ['shiftRow'], evidence: [{ reference: 'shiftRow', kind: 'ui', line: 1, targetType: 'LightningComponentBundle' }] }])
   expect(parse(base + 'js-meta.xml', '<LightningComponentBundle><masterLabel>Shifts</masterLabel></LightningComponentBundle>'))
-    .toEqual([{ ...js, references: [], label: 'Shifts' }])
+    .toEqual([{ ...js, references: [], evidence: [], label: 'Shifts' }])
 })
 
 it('filters out unrelated files before reading and rejects malformed supported XML without quoting it', () => {

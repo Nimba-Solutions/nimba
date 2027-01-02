@@ -1,4 +1,6 @@
+import type { Evidence } from './evidence.js'
 import { z } from 'zod'
+import type { DependencyReport } from './report.js'
 import { NimbaError } from '../errors.js'
 export type PackageCycle = { packages: string[]; edges: {
   from: string; to: string; kind: 'declared' | 'inferred'; path: string; reference: string
@@ -25,7 +27,16 @@ export const impactFields = {
 }
 export const historyFields = { name: impactFields.name, ...filters }
 export const cycleFields = { limit: filters.limit }
+export const dependencyFields = {
+  components: z.array(term).min(1).max(100).describe('Exact API names, qualified fields or project-relative folders ending in /.'),
+  type: filters.type,
+  package: filters.package,
+  direction: z.enum(['uses', 'used-by', 'both']).optional().describe('Trace prerequisites, incoming references or both.'),
+  depth: z.int().min(1).max(10).optional().describe('Levels per direction. Defaults to one.'),
+  plan: z.boolean().optional().describe('Preview extraction with transitive prerequisites, reverse impact and a draft package.xml. Omit depth and direction.'),
+}
 export const metadataRequest = z.union([
+  z.strictObject(dependencyFields),
   z.strictObject(searchFields), z.strictObject(impactFields),
   z.strictObject({ history: historyFields.name, ...filters }),
   z.strictObject({ cycles: z.literal(true), ...cycleFields }),
@@ -43,7 +54,7 @@ export type MetadataItem = {
   similarity?: number
   rankScore?: number
 }
-export type Entry = { item: MetadataItem; references: Set<string>; referencePaths?: Map<string, string> }
+export type Entry = { item: MetadataItem; evidence: (Evidence & { path: string })[] }
 export type Matches = {
   scope: 'source' | 'source-and-org-fields' | 'static-references'
   org?: string
@@ -54,8 +65,12 @@ export type Matches = {
 export type History = { scope: 'git-history'; target: MetadataItem; commits: { id: string; date: string; subject: string }[]; truncated: boolean }
 export type Cycles = { scope: 'package-cycles'; cycles: PackageCycle[]; truncated: boolean }
 export type MetadataResult<T extends MetadataRequest = MetadataRequest> =
+  T extends { components: string[] } ? DependencyReport :
   T extends { history: string } ? History : T extends { cycles: true } ? Cycles : Matches
 export function checkScope(request: MetadataRequest) {
+  if ('components' in request && request.plan && (request.direction || request.depth)) {
+    throw new NimbaError('METADATA_SCOPE', 'Extraction follows the full dependency chain. Omit depth and direction.')
+  }
   if ('query' in request && request.semantic && request.org) {
     throw new NimbaError('METADATA_SCOPE', 'Semantic search accepts local metadata only. Omit org or use keyword search.')
   }

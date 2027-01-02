@@ -3,7 +3,7 @@
 
 ## Local metadata
 
-By default, metadata commands save a separate index for each checkout under `~/.nimba/metadata`. It can contain paths, content hashes, component names, types, labels, field help text, descriptions and references. Full source files, org responses and Git history stay out of this index.
+By default, metadata commands save a separate index for each checkout under `~/.nimba/metadata`. It can contain paths, content hashes, component names, types, labels, field help text, descriptions, typed references and source line numbers. Full source files, org responses and Git history stay out of this index.
 
 Semantic search stores document vectors and hashes in a separate `.vectors.json` file. It excludes the query and query vector. Old vectors can remain after you change or delete a file. Only current components appear in search results. Treat both files as private project data.
 

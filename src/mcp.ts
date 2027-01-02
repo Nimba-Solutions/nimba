@@ -1,4 +1,4 @@
-import { cycleFields, historyFields, impactFields, searchFields, type MetadataRequest, type MetadataResult } from './grounding/query.js'
+import { cycleFields, dependencyFields, historyFields, impactFields, searchFields, type MetadataRequest, type MetadataResult } from './grounding/query.js'
 import { redact } from './services/redact.js'
 import { feedbackFields } from './feedback/index.js'
 import { readFileSync } from 'node:fs'
@@ -137,6 +137,22 @@ function takeStdout(): Writable {
 async function metadataAnswer(request: MetadataRequest, signal: AbortSignal, logger?: Logger) {
   const result = await invoke<MetadataResult>(process.cwd(), { kind: 'metadata', request }, { signal, logger })
   let text = JSON.stringify(result)
+  if (result.scope === 'dependencies') {
+    if (text.length <= resultLimit) return text
+    const { plan, nodes, edges, seeds } = result
+    const totals = { nodes: nodes.length, edges: edges.length, move: plan?.move.length, shared: plan?.shared.length,
+      external: plan?.external.length, consumers: plan?.consumers.length, access: plan?.access.length,
+      ui: plan?.ui.length, blockers: plan?.blockers.length }
+    const names = new Map(nodes.map(n => [n.id, n.name]))
+    const summary = { scope: result.scope, truncated: true, totals, seeds: seeds.slice(0, 20).map(id => names.get(id)),
+      blockers: plan?.blockers.slice(0, 5).map(message => message.slice(0, 500)),
+      message: 'Use nimba metadata dependencies with --json for the full report, or select fewer components.' }
+    const sample = edges.slice(0, 12).map(({ from, to, reference, kind, path, line, resolution }) =>
+      ({ from: names.get(from), to: to && names.get(to), reference, kind, path, line, resolution }))
+    const preview = JSON.stringify({ ...summary, move: plan?.move.slice(0, 12).map(id => names.get(id)), sample })
+    if (preview.length <= resultLimit) return preview
+    return JSON.stringify({ scope: result.scope, truncated: true, totals, message: summary.message })
+  }
   const records = result.scope === 'git-history' ? result.commits : result.scope === 'package-cycles' ? result.cycles : result.items
   while (text.length > resultLimit && records.length > 1) {
     result.truncated = true
@@ -148,6 +164,10 @@ async function metadataAnswer(request: MetadataRequest, signal: AbortSignal, log
 }
 
 function inspectTools(server: McpServer) {
+  server.registerTool('metadata_dependencies', {
+    description: 'Trace local Salesforce dependencies with file and line evidence. Set plan to preview a package extraction. Static analysis can miss dynamic references.',
+    inputSchema: dependencyFields, annotations: readOnly,
+  }, (request, call) => answer(() => metadataAnswer(request, call.signal)))
   server.registerTool('metadata_cycles', {
     description: 'Find circular Salesforce package dependencies. Inspect declared and inferred edges before changing package boundaries.',
     inputSchema: cycleFields, annotations: readOnly,

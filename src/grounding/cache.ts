@@ -8,12 +8,18 @@ import { NimbaError } from '../errors.js'
 import { metadataSettings } from '../policy.js'
 import { redact, sensitiveSource } from '../services/redact.js'
 import { parse, type Component } from './parse.js'
+import { kinds } from './evidence.js'
+import { dynamic } from './apex-references.js'
 
 export type Member = Component & { path: string }
-const version = 'salesforce-source-2'
+const version = 'salesforce-source-5'
 const safe = z.string().refine(value => !sensitiveSource(value))
 const schema = z.strictObject({
   type: safe, name: safe, path: z.string(), references: z.array(safe),
+  evidence: z.array(z.strictObject({
+    reference: safe.refine(value => /^[a-zA-Z_]\w*(?:\.\w+){0,2}$/.test(value)), kind: z.enum(kinds),
+    line: z.int().positive(), targetType: safe.regex(/^\w+$/).optional(),
+  }).refine(entry => entry.kind !== 'dynamic' || dynamic.includes(entry.reference))),
   label: safe.optional(), dataType: safe.optional(), description: safe.optional(), help: safe.optional(),
 })
 

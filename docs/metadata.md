@@ -24,6 +24,37 @@ Impact analysis follows incoming references. If a class reads a field and a seco
 
 Review the listed files before changing a component. Static analysis can miss dynamic SOQL, runtime references and unsupported metadata. An unqualified field name can match multiple objects. Nimba marks those references as ambiguous.
 
+## Map dependencies
+
+Use an API name to see what a component uses and what uses it. Select several names to inspect a feature together. A project-relative folder ending in `/` selects every indexed component under it. Use `--type` or `--package` to narrow the starting selection.
+
+```sh
+nimba metadata dependencies Contract.Renewal_Date__c --depth 2 --html renewal.html
+nimba metadata dependencies RenewalService --direction uses --type ApexClass
+```
+
+Open the HTML file locally. Select a connection to inspect its source path and line number. Use **Find component** to change the focus. The map only shows references included in the export. Run the command again to change the depth or direction. The offline file includes component names and paths. Keep it private if your source is private.
+
+The default traces one level in both directions. Choose `uses` for prerequisites or `used-by` for incoming references. Each direction follows its own chain for up to ten levels. A reference can represent object membership, schema, a call, a read, a write, a permission, a UI dependency or a test. Test references show static use. They do not measure coverage.
+
+Nimba flags ambiguous names, recognized dynamic calls and references without an indexed target. It stops traversal at those points. Inspect the cited code before removing anything. Dynamic queries, nested SOQL, managed packages and ignored files can hide dependencies.
+
+## Preview a package extraction
+
+```sh
+nimba metadata dependencies RenewalService RenewalJob --plan --html plan.html --manifest package.xml
+```
+
+Use new output filenames. Nimba reads `sourceApiVersion` from `sfdx-project.json` for the draft manifest. It leaves source files and orgs unchanged. The plan follows all levels, so omit `--depth` and `--direction`.
+
+Open **Extraction plan** in the map. **Move** includes your selection and its private prerequisites in the selected packages. **Keep shared** identifies prerequisites that other components still need. Check dependencies in other packages, then review affected consumers, permissions and UI separately.
+
+For example, a renewal job and its helper can move together. A billing service used by another feature may need to stay shared. A permission set that grants access to the job needs review even if it stays in place.
+
+The draft manifest lists the proposed move even when blockers remain. Resolve ambiguous references, inspect dynamic calls and check proposed package cycles before using it. Verify the result in a fresh scratch org. Static analysis alone cannot establish deployability.
+
+Use `--json` for the complete report. Node IDs apply only within that report. Reports larger than 6 MiB require a smaller selection.
+
 ## Search by meaning
 
 Use `--semantic` for questions in everyday language. Nimba combines embedding similarity with matches on identifiers, labels, help text, descriptions, object names and package names. Choose a model already installed in a trusted local [Ollama](https://docs.ollama.com/api/embed) service. This example uses `embeddinggemma`.
@@ -80,6 +111,8 @@ Set `context: false` to omit references from MCP search. In the CLI, request the
 
 Use `metadata_history` for recent commits and `metadata_cycles` for package dependencies. Set `semantic` to true on `search_metadata` to use your configured embedding model.
 
+Use `metadata_dependencies` with `components` in MCP owner mode. Set `plan` to true to preview extraction. Large MCP responses return a summary marked `truncated`. Use the CLI or SDK for the full graph.
+
 The TypeScript example requires `nimba.yml`. Run `nimba init` first if your project lacks this file.
 
 ```ts
@@ -90,6 +123,7 @@ const result = await project.metadata({ query: 'renewal date', object: 'Contract
 const impact = await project.metadata({ name: 'Contract.Renewal_Date__c', depth: 2 })
 const history = await project.metadata({ history: 'Contract.Renewal_Date__c', limit: 5 })
 const cycles = await project.metadata({ cycles: true })
+const preview = await project.metadata({ components: ['RenewalService'], plan: true })
 ```
 
 Search and impact return up to 10 results by default. Use `--limit` or `limit` to request up to 100. Check `truncated` before relying on a JSON result. MCP can return fewer matches to fit the response size limit.
@@ -99,6 +133,23 @@ Search and impact return up to 10 results by default. Use `--limit` or `limit` t
 From a Nimba source checkout, run `npm run benchmark:metadata` for the offline regression test. It uses a simulated embedding service. For the same 15 questions against the configured local model, run `npm run benchmark:metadata:ollama`. Both use synthetic Salesforce fields across three packages.
 
 The report shows the fraction of questions with the expected field first or in the top three. Mean reciprocal rank (`mrr10`) gives a first result one point, a second result half a point and results outside the top ten zero. The report lists questions that missed first place.
+
+For checks against your own source, run `npm run build` and then `npm run benchmark:dependencies -- path/to/checks.json`. The file contains an array of cases. Project paths are relative to that file. Keep examples from private projects outside the repository.
+
+```json
+[{
+  "project": "./billing",
+  "component": "RenewalService",
+  "type": "ApexClass",
+  "move": ["RenewalService"],
+  "exclude": ["Contract"],
+  "evidence": [
+    { "reference": "Contract.Renewal_Date__c", "kind": "reads", "line": 12, "resolution": "resolved" }
+  ]
+}]
+```
+
+The check fails if an expected reference is missing, a required component is absent from the proposed move or an excluded one is present. Update line numbers after reviewing source changes.
 
 ## Coverage and freshness
 
