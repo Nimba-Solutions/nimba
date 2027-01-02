@@ -1,23 +1,15 @@
-import { SourceIndex, searchSources } from '@db-lyon/flowkit'
+import { searchSources } from '@db-lyon/flowkit'
 import { NimbaError } from '../errors.js'
 import { throwIfCancelled } from '../salesforce/guards.js'
 import type { Org } from '../salesforce/org.js'
 import { redact } from '../services/redact.js'
 import { sourceFiles } from './files.js'
-import { parse, supported, type Component } from './parse.js'
-import { impact } from './impact.js'
+import { supported } from './parse.js'
+import { indexed, type Member } from './cache.js'
+import { impact, target } from './impact.js'
+import { history, semantic } from './context.js'
+import { cycles } from './cycles.js'
 import { checkScope, type Entry, type MetadataRequest, type MetadataItem, type MetadataResult } from './query.js'
-
-type Member = Component & { path: string }
-const index = new SourceIndex<Member>()
-
-function members(path: string, content: string): Member[] {
-  try {
-    return parse(path, content).map(component => ({ ...component, path }))
-  } catch {
-    throw new NimbaError('METADATA_PARSE', 'Cannot index ' + redact(path) + '. Check the metadata syntax.')
-  }
-}
 
 function merge(source: Member[], packages: Map<string, string>) {
   const entries = new Map<string, Entry>()
@@ -26,7 +18,7 @@ function merge(source: Member[], packages: Map<string, string>) {
     const key = JSON.stringify([owner, type, name])
     let entry = entries.get(key)
     if (!entry) {
-      entry = { item: { type, name, package: owner, paths: [] }, references: new Set() }
+      entry = { item: { type, name, package: owner, paths: [] }, references: new Set(), referencePaths: new Map() }
       entries.set(key, entry)
     }
     const item = entry.item
@@ -34,7 +26,10 @@ function merge(source: Member[], packages: Map<string, string>) {
     if (label) item.label = redact(label).slice(0, 200)
     if (description) item.description = redact(description).slice(0, 500)
     if (dataType) item.dataType = dataType
-    for (const ref of references) entry.references.add(ref)
+    for (const ref of references) {
+      if (!entry.references.has(ref)) entry.referencePaths?.set(ref, path)
+      entry.references.add(ref)
+    }
   }
   return [...entries.values()]
 }
@@ -60,12 +55,17 @@ function fields(item: MetadataItem) {
     item.dataType ?? '', item.orgField?.label ?? '', item.orgField?.dataType ?? '']
 }
 
+export function metadata<T extends MetadataRequest>(directory: string, request: T, org?: Org, signal?: AbortSignal): Promise<MetadataResult<T>>
 export async function metadata(directory: string, request: MetadataRequest, org?: Org, signal?: AbortSignal): Promise<MetadataResult> {
   checkScope(request)
   const { files, packages } = await sourceFiles(directory, supported, signal)
-  index.update(files, members)
+  const entries = merge(await indexed(directory, files), packages)
   throwIfCancelled(signal)
-  const entries = merge(index.values(), packages)
+  if ('cycles' in request) return { scope: 'package-cycles', ...await cycles(directory, entries, request.limit ?? 10, signal) }
+  if ('history' in request) {
+    const entry = target(entries, { name: request.history, type: request.type, package: request.package })
+    return history(directory, entry.item, request.limit ?? 10, signal)
+  }
   if ('name' in request) return impact(entries, request)
   const { object, type, limit = 10 } = request
   const items = entries.map(entry => entry.item).filter(item => !object ||
@@ -76,7 +76,8 @@ export async function metadata(directory: string, request: MetadataRequest, org?
     throwIfCancelled(signal)
   }
   const matches = items.filter(item => (!type || type === item.type) && (!request.package || item.package === request.package))
-  const ranked = searchSources(matches, request.query, fields, limit + 1)
+  const ranked = request.semantic ? await semantic(directory, matches, request.query, limit + 1, signal)
+    : searchSources(matches, request.query, fields, limit + 1)
   return { scope: request.org ? 'source-and-org-fields' : 'source', org: request.org,
     items: ranked.slice(0, limit), truncated: ranked.length > limit }
 }

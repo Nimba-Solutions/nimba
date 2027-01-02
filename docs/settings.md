@@ -18,11 +18,13 @@ Without `--user`, a change applies to your copy of the current project. With `--
 | `scripts` | Controls project task imports, command tasks, org shells, the Salesforce CLI bridge and external tools such as Robot and web login. |
 | `apex` | Controls anonymous Apex requests through Nimba’s Salesforce connection. |
 | `plugins` | Controls approved daemon code. Denial blocks runs in projects that require executable plugins, so their guards cannot silently disappear. Declarative plugins still work. |
-| `modelData` | Controls automatic fix requests to all model providers, including local models. |
-| `maxRequests` | Caps model calls across recovery providers in a single daemon run. Choose a positive integer. Each provider’s built-in limit still applies. |
+| `modelData` | Controls automatic fix and semantic search requests, including requests to local models. |
+| `metadataCache` | Allows the daemon to read and write the [local metadata index](privacy.md#local-metadata). |
+| `embeddingModel` | Names an installed Ollama model for [semantic search](metadata.md#search-by-meaning). No model is selected by default. |
+| `maxRequests` | Caps model calls in a single daemon run. A semantic search uses one call for the query and one per batch of up to 32 uncached components. Choose a positive integer. Each provider’s built-in limit still applies. |
 | `model` | Selects a recovery provider and model together. |
 
-The four permission settings default to `allow`. A denial at any scope wins. Other checks still apply, including plugin trust and [org write rules](bridge.md). The smallest request cap wins. Resetting a limit removes only the selected override.
+The five permission settings default to `allow`. A denial at any scope wins. Other checks still apply, including plugin trust and [org write rules](bridge.md). The smallest request cap wins. Resetting a limit removes only the selected override.
 
 An allowed program or plugin runs as your account. It can make requests outside Nimba. To restrict those paths, deny `scripts` and `plugins` too. These checks do not isolate processes or filter arbitrary network traffic.
 

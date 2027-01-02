@@ -1,8 +1,8 @@
 import { dependentKeys } from '@db-lyon/flowkit'
 import { NimbaError } from '../errors.js'
-import type { Entry, MetadataRequest, MetadataResult } from './query.js'
+import type { Entry, MetadataRequest, Matches } from './query.js'
 
-function aliases(entries: Entry[]) {
+export function aliases(entries: Entry[]) {
   const names = new Map<string, string[]>()
   for (const [i, { item }] of entries.entries()) {
     const name = item.name.toLowerCase()
@@ -17,18 +17,19 @@ function aliases(entries: Entry[]) {
   return names
 }
 
-type Impact = Extract<MetadataRequest, { name: string }>
-export function impact(entries: Entry[], request: Impact): MetadataResult {
-  const names = aliases(entries)
+export function target(entries: Entry[], request: { name: string; type?: string; package?: string }): Entry {
   const name = request.name.toLowerCase()
-  const matches = names.get(name)?.filter(id => {
-    const { item } = entries[Number(id)]!
-    return item.name.toLowerCase() === name && (!request.type || item.type === request.type)
-      && (!request.package || item.package === request.package)
-  })
-  if (!matches?.length) throw new NimbaError('METADATA_MISSING', 'Use the full name returned by metadata search.')
+  const matches = entries.filter(({ item }) => item.name.toLowerCase() === name &&
+    (!request.type || item.type === request.type) && (!request.package || item.package === request.package))
+  if (!matches.length) throw new NimbaError('METADATA_MISSING', 'Use the full name returned by metadata search.')
   if (matches.length > 1) throw new NimbaError('METADATA_AMBIGUOUS', 'Specify the component type and package to identify one component.')
-  const root = matches[0]!
+  return matches[0]!
+}
+
+type Impact = Extract<MetadataRequest, { name: string }>
+export function impact(entries: Entry[], request: Impact): Matches {
+  const names = aliases(entries)
+  const root = String(entries.indexOf(target(entries, request)))
   const edges = new Map<string, string[]>()
   const ambiguous = new Set<string>()
   for (const [i, entry] of entries.entries()) {

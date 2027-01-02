@@ -14,7 +14,7 @@ Nimba has a task for every CumulusCI task except `metadeploy_publish`, which `ni
 | `when` conditions, and tasks that check an org | Scratch org for the common ones. The rest are tested locally |
 | Run tasks and flows from an AI agent with `nimba mcp` | Queries: scratch org. Changes: tested locally |
 | [Share project execution across clients](daemon.md), recover job status and deduplicate turns | Tested locally |
-| [Local metadata search and impact](metadata.md) | Tested on Salesforce DX projects. Field comparison tested with a simulated org. |
+| [Metadata search and impact](metadata.md) | Tested on Salesforce DX projects. Field comparison verified in a scratch org. Semantic ranking tested with simulated embeddings. |
 | [Salesforce actions](bridge.md) and [remote CI](remote.md) | Tested with simulated orgs |
 | [Metadata Grounding](bridge.md#find-existing-metadata) | Tested against a local MCP server. Live Salesforce verification is pending. |
 | [Project plugins](plugins.md) | Tested locally with a simulated org |

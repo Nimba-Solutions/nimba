@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { existsSync, lstatSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { loadConfig } from '@db-lyon/flowkit'
+import { loadConfig, ollamaEmbedder } from '@db-lyon/flowkit'
 import { resolveRecoveryModel } from '@db-lyon/flowkit/recovery'
 import { patchSettings, resolveSettings, setting, SettingsStore, type SettingsScope } from '@db-lyon/flowkit/settings'
 import { z } from 'zod'
@@ -21,7 +21,12 @@ const rules = {
   scripts: access('Run project code, shell commands and external tools.'),
   plugins: access('Activate approved daemon plugins.'),
   apex: access('Run anonymous Apex.'),
-  modelData: access('Send automatic fix requests to model providers.'),
+  modelData: access('Send automatic fix and semantic search requests to model providers.'),
+  metadataCache: access('Save parsed local metadata in your private Nimba directory.'),
+  embeddingModel: setting({ schema: z.string().refine(name => {
+    try { ollamaEmbedder(name); return true } catch { return false }
+  }, 'Choose an installed local Ollama model by name and optional tag.').nullable(),
+    default: null, sources: ['project', 'user'], description: 'Local Ollama model for semantic metadata search.' }),
   maxRequests: setting({ schema: z.int().positive().nullable(), default: null,
     restriction: count => count === null ? -Infinity : -count, sources,
     description: 'Model request cap across providers in one run. The built-in budget always applies.' }),
@@ -98,6 +103,11 @@ export function withPolicy<T>(root: string, work: () => T) {
 export function enforce(name: 'scripts' | 'apex' | 'plugins' | 'modelData', folder?: string) {
   const decision = current(undefined, folder)[name]
   if (decision.value === 'deny') throw new NimbaError('POLICY_DENIED', `${name} denied by ${decision.source}. Check nimba settings list ${name}.`)
+}
+
+export function metadataSettings(folder: string) {
+  const settings = current(undefined, folder)
+  return { persist: settings.metadataCache.value === 'allow', model: settings.embeddingModel.value }
 }
 
 export function modelPolicy(config: Choice) {

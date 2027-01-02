@@ -59,8 +59,8 @@ export class Project extends Runtime {
   actions() {
     return invoke<ReturnType<import('./bridge.js').OrgBridge['list']>>(this.directory, { kind: 'actions' })
   }
-  metadata(request: MetadataRequest, run?: RunOptions) {
-    return invoke<MetadataResult>(this.directory, { kind: 'metadata', request }, run)
+  metadata<T extends MetadataRequest>(request: T, run?: RunOptions) {
+    return invoke<MetadataResult<T>>(this.directory, { kind: 'metadata', request }, run)
   }
   action(org: string, action: string, input: Record<string, unknown>, run?: RunOptions) {
     return invoke<unknown>(this.directory, { kind: 'action', name: org, action, input }, run)

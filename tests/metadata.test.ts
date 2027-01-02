@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { metadata } from '../src/grounding/catalog.js'
 import { localOrg } from './server.js'
 
@@ -16,13 +16,17 @@ async function add(path: string, content: string) {
 }
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), 'nimba-catalog-'))
+  for (const key of ['HOME', 'USERPROFILE']) vi.stubEnv(key, directory)
   await add('sfdx-project.json', JSON.stringify({ packageDirectories: [{ path: 'billing', package: 'Billing' }, { path: 'sales' }] }))
   await add(field, '<CustomField><label>Renewal Date</label><type>Date</type></CustomField>')
   await add('sales/classes/Renewals.cls', 'public class Renewals { Contract item; Date nextDate = item.Renewal_Date__c; }')
   await add('sales/classes/Renewals.cls-meta.xml', '<ApexClass/>')
   await add('sales/classes/Invoice.cls', 'class Invoice { Renewals run = new Renewals(); }')
 })
-afterEach(() => rm(directory, { recursive: true, force: true }))
+afterEach(() => {
+  vi.unstubAllEnvs()
+  return rm(directory, { recursive: true, force: true })
+})
 
 it('finds field labels, reports cross-package impact and keeps sidecars together', async () => {
   const found = await metadata(directory, { query: 'renwal date', package: 'Billing' })
