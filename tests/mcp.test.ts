@@ -128,6 +128,12 @@ it('shares saved metadata between CLI and MCP without a Salesforce login or nimb
   await writeFile(join(directory, 'src/classes/QuoteService.cls'), 'class QuoteService { QuoteBuilder b = new QuoteBuilder(); }')
   const cli = await promisify(execFile)(process.execPath, [resolve('dist/cli/index.js'), 'metadata', 'impact', 'QuoteBuilder', '--json'],
     { cwd: directory, env: { ...getDefaultEnvironment(), ...env }, windowsHide: true })
+  const grounded = await call('search_metadata', { query: 'QuoteBuilder' })
+  expect(JSON.parse(grounded.text).items[0].references.usedBy).toEqual({ total: 1, examples: [
+    { name: 'QuoteService', type: 'ApexClass', package: 'src', ambiguous: false, path: 'src/classes/QuoteService.cls' },
+  ] })
+  const plain = await call('search_metadata', { query: 'QuoteBuilder', context: false })
+  expect(JSON.parse(plain.text).items[0]).not.toHaveProperty('references')
   const impact = await call('metadata_impact', { name: 'QuoteBuilder' })
   expect(JSON.parse(impact.text)).toEqual(JSON.parse(cli.stdout))
   expect(JSON.parse(impact.text).items[0].name).toBe('QuoteService')

@@ -6,7 +6,7 @@ import { redact } from '../services/redact.js'
 import { sourceFiles } from './files.js'
 import { supported } from './parse.js'
 import { indexed, type Member } from './cache.js'
-import { impact, target } from './impact.js'
+import { enrich, impact, target } from './impact.js'
 import { semantic } from './semantic.js'
 import { descriptions } from './ranking.js'
 import { history } from './context.js'
@@ -83,6 +83,8 @@ export async function metadata(directory: string, request: MetadataRequest, org?
   const ranked = request.semantic ? await semantic({ directory, items: matches, query: request.query,
     limit: limit + 1, logger, signal, describe: descriptions(source) })
     : searchSources(matches, request.query, fields, limit + 1)
+  const results = ranked.slice(0, limit)
+  if (request.context && results.length) enrich(entries, results)
   return { scope: request.org ? 'source-and-org-fields' : 'source', org: request.org,
-    items: ranked.slice(0, limit), truncated: ranked.length > limit }
+    items: results, truncated: ranked.length > limit }
 }

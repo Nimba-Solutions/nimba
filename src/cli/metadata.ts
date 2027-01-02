@@ -9,6 +9,14 @@ function summary(item: MetadataItem): [string, string] {
   const { orgField, package: owner, label, dataType, via, ambiguous } = item
   const details = [item.type, owner, label, dataType, via && (ambiguous ? 'possible use of ' : 'uses ') + via]
   if (item.rankScore !== undefined) details.push('score ' + item.rankScore.toFixed(3))
+  if (item.references) {
+    for (const [direction, group] of Object.entries(item.references)) {
+      if (!group.total) continue
+      const title = direction === 'uses' ? 'Uses' : 'Used by'
+      details.push(title + ' (' + group.total + ') ' + group.examples.map(entry =>
+        entry.name + (entry.ambiguous ? '?' : '') + ' [' + entry.package + ']').join(', '))
+    }
+  }
   if (orgField === null) details.push('not visible in org')
   if (orgField) details.push(owner ? 'org · ' + orgField.label + ' · ' + orgField.dataType : 'org only')
   return [item.name, [details.filter(Boolean).join(' · '), ...item.paths, item.description].filter(Boolean).join('\n')]
@@ -45,6 +53,7 @@ async function run(key: { name: string } | { query: string } | { cycles: true } 
 export function metadataCommands(program: Command) {
   const group = program.command('metadata').description('Search Salesforce metadata and trace references.')
   const search = group.command('search <query>').description('Find components in saved project files.')
+    .option('--context', 'Show direct references for the first three matches. A question mark indicates an ambiguous name.')
     .option('--semantic', 'Combine keyword and context matches with local Ollama embeddings.')
     .option('--object <name>', 'Search fields of one object.')
     .option('--org <alias>', 'Include visible org fields for --object.')

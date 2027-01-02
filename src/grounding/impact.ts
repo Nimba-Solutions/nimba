@@ -1,6 +1,6 @@
 import { dependentKeys } from '@db-lyon/flowkit'
 import { NimbaError } from '../errors.js'
-import type { Entry, MetadataRequest, Matches } from './query.js'
+import type { Entry, MetadataRequest, Matches, MetadataItem, Neighbors } from './query.js'
 
 export function aliases(entries: Entry[]) {
   const names = new Map<string, string[]>()
@@ -26,6 +26,44 @@ export function target(entries: Entry[], request: { name: string; type?: string;
   return matches[0]!
 }
 
+function links(entry: Entry, names: ReturnType<typeof aliases>) {
+  const found = new Map<string, { ambiguous: boolean; path: string }>()
+  for (const ref of entry.references) {
+    const ids = names.get(ref.toLowerCase()) ?? []
+    for (const id of ids) {
+      if (!found.has(id) || (ids.length === 1 && found.get(id)?.ambiguous)) {
+        found.set(id, { ambiguous: ids.length > 1, path: entry.referencePaths?.get(ref) ?? entry.item.paths[0]! })
+      }
+    }
+  }
+  return found
+}
+
+function record(group: Neighbors, item: MetadataItem, path: string, ambiguous: boolean) {
+  group.total++
+  if (group.examples.length < 3) group.examples.push({ name: item.name, type: item.type, package: item.package, path, ambiguous })
+}
+
+export function enrich(entries: Entry[], items: MetadataItem[]) {
+  const names = aliases(entries)
+  const selected = new Map<string, NonNullable<MetadataItem['references']>>()
+  for (const item of items.slice(0, 3)) {
+    const index = entries.findIndex(e => e.item.name === item.name && e.item.package === item.package && e.item.type === item.type)
+    if (index < 0) continue
+    item.references = { uses: { total: 0, examples: [] }, usedBy: { total: 0, examples: [] } }
+    selected.set(String(index), item.references)
+  }
+  for (const [i, entry] of entries.entries()) {
+    const from = selected.get(String(i))
+    for (const [id, link] of links(entry, names)) {
+      if (id === String(i)) continue
+      const to = selected.get(id)
+      if (from) record(from.uses, entries[Number(id)]!.item, link.path, link.ambiguous)
+      if (to) record(to.usedBy, entry.item, link.path, link.ambiguous)
+    }
+  }
+}
+
 type Impact = Extract<MetadataRequest, { name: string }>
 export function impact(entries: Entry[], request: Impact): Matches {
   const names = aliases(entries)
@@ -33,15 +71,9 @@ export function impact(entries: Entry[], request: Impact): Matches {
   const edges = new Map<string, string[]>()
   const ambiguous = new Set<string>()
   for (const [i, entry] of entries.entries()) {
-    const targets = new Set<string>()
-    for (const ref of entry.references) {
-      const ids = names.get(ref.toLowerCase()) ?? []
-      for (const id of ids) {
-        targets.add(id)
-        if (ids.length > 1) ambiguous.add(i + ':' + id)
-      }
-    }
-    edges.set(String(i), [...targets])
+    const targets = links(entry, names)
+    for (const [id, link] of targets) if (link.ambiguous) ambiguous.add(i + ':' + id)
+    edges.set(String(i), [...targets.keys()])
   }
   const { depth = 1, limit = 10 } = request
   const hits = dependentKeys(root, edges, depth)

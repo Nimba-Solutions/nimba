@@ -25,6 +25,8 @@ Anyone with the link can read a secret GitHub gist. To share the preview, use a 
 
 For [automatic fixes](recover.md), the selected provider can receive diagnostic details such as file paths, test names and undefined identifiers. An Apex fix can include source from up to five implementation classes. Each excerpt spans the reported lines and up to eight lines on either side, with a limit of 33 lines and 4 KiB per class.
 
+For a failed Apex deployment, Nimba can also send the type and API name of up to three dependencies and three components that reference the cited class. All must belong to the same package. It skips ambiguous references. This lookup reads local source without calling Salesforce or Ollama.
+
 Nimba rejects classes containing recognizable credentials, email addresses, Salesforce org IDs or home directory paths. These checks can miss sensitive information. To block model requests for automatic fixes in this checkout, including requests to local providers, set [`modelData`](settings.md) to `deny`.
 
 ```sh

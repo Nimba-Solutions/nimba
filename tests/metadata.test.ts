@@ -28,6 +28,22 @@ afterEach(() => {
   return rm(directory, { recursive: true, force: true })
 })
 
+it('shows both directions across package filters and counts references beyond the examples', async () => {
+  for (const id of [1, 2, 3]) await add('sales/classes/Job' + id + '.cls', 'class Job' + id + ' { Renewals run; }')
+  const result = await metadata(directory, { query: 'Renewals', package: 'sales', context: true })
+  const refs = result.items[0]?.references
+  expect(refs?.uses.examples).toContainEqual({ name, type: 'CustomField', package: 'Billing',
+    path: 'sales/classes/Renewals.cls', ambiguous: false })
+  expect(refs?.usedBy.total).toBe(4)
+  expect(refs?.usedBy.examples).toHaveLength(3)
+  await add('sales/objects/Quote/fields/Renewal_Date__c.field-meta.xml', '<CustomField/>')
+  const typed = await metadata(directory, { query: 'Renewals', context: true })
+  expect(typed.items[0]?.references?.uses.examples.find(item => item.name === name)?.ambiguous).toBe(false)
+  await add('sales/classes/Renewals.cls', 'class Renewals { Date nextDate = item.Renewal_Date__c; }')
+  const updated = await metadata(directory, { query: 'Renewals', context: true })
+  expect(updated.items[0]?.references?.uses.examples.find(item => item.name === name)?.ambiguous).toBe(true)
+})
+
 it('finds field labels, reports cross-package impact and keeps sidecars together', async () => {
   const found = await metadata(directory, { query: 'renwal date', package: 'Billing' })
   expect(found.items).toEqual([{ type: 'CustomField', name, package: 'Billing', label: 'Renewal Date', dataType: 'Date', paths: [field] }])
