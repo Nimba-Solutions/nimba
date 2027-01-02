@@ -54,7 +54,7 @@ it('resolves fields and DML through ordinary declarations and parameters regardl
   expect(item?.evidence).toEqual(expect.arrayContaining([
     { reference: 'Shift__c.Role__c', kind: 'writes', line: 4, targetType: 'CustomField' },
     { reference: 'Shift__c.Role__c', kind: 'reads', line: 4, targetType: 'CustomField' },
-    { reference: 'Shift__c', kind: 'writes', line: 5, targetType: 'CustomObject' },
+    { reference: 'Shift__c', kind: 'writes', line: 5, targetType: 'CustomObject', role: 'dml-update' },
   ]))
 })
 

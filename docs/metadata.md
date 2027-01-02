@@ -24,6 +24,8 @@ Impact analysis follows incoming references. If a class reads a field and a seco
 
 Review the listed files before changing a component. Static analysis can miss dynamic SOQL, runtime references and unsupported metadata. An unqualified field name can match multiple objects. Nimba marks those references as ambiguous.
 
+With `nimba metadata impact Handler --depth 2`, a test that inserts a record can appear through an insert trigger that calls `Handler`. Nimba shows the operation and source line and flags the path as possible. It skips triggers marked inactive. A possible invocation does not make the trigger a package prerequisite.
+
 ## Map dependencies
 
 Use an API name to see what a component uses and what uses it. Select several names to inspect a feature together. A project-relative folder ending in `/` selects every indexed component under it. Use `--type` or `--package` to narrow the starting selection.

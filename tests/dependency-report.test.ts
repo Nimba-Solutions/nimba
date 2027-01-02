@@ -27,6 +27,28 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
+it('follows matching DML events only for impact and ignores inactive triggers', async () => {
+  await file('src/triggers/OnShift.trigger', 'trigger OnShift on Shift__c (after insert) { Billing.charge(); }')
+  await file('src/classes/CreateTest.cls', '@isTest class CreateTest { @isTest static void run() { Shift__c row;\n insert row; } }')
+  await file('src/classes/Edit.cls', 'class Edit { void save(Shift__c row) { update row; } }')
+  await file('src/classes/Save.cls', 'class Save { void save(Shift__c row) { Database.upsert(row); } }')
+  const request = { name: 'Billing', depth: 2 }
+  const result = await metadata(root, request)
+  if (result.scope !== 'static-references') throw Error()
+  expect(result.items.find(item => item.name === 'CreateTest')).toMatchObject({
+    via: 'OnShift', ambiguous: true, activation: { operation: 'insert', object: 'Shift__c', line: 2 },
+  })
+  expect(result.items.map(item => item.name)).toContain('Save')
+  expect(result.items.map(item => item.name)).not.toContain('Edit')
+  const plain = await metadata(root, { components: ['CreateTest'], plan: true })
+  if (plain.scope !== 'dependencies') throw Error()
+  expect(plain.nodes.map(node => node.name)).not.toContain('OnShift')
+  await file('src/triggers/OnShift.trigger-meta.xml', '<ApexTrigger><status>Inactive</status></ApexTrigger>')
+  const after = await metadata(root, request)
+  if (after.scope !== 'static-references') throw Error()
+  expect(after.items.map(item => item.name)).not.toContain('CreateTest')
+})
+
 it('resolves custom parent and child SOQL paths using the lookup definition', async () => {
   await file('src/objects/Client__c/Client__c.object-meta.xml', '<CustomObject/>')
   await file('src/objects/Client__c/fields/Level__c.field-meta.xml', '<CustomField/>')

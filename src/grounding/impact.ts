@@ -69,25 +69,64 @@ export function enrich(entries: Entry[], items: MetadataItem[]) {
   }
 }
 
+// A DML statement can fire a trigger without depending on its presence at deploy time.
+function activations(entries: Entry[]) {
+  const byEvent = new Map<string, Set<number>>()
+  for (const [index, entry] of entries.entries()) {
+    if (entry.inactive || entry.item.type !== 'ApexTrigger') continue
+    for (const { role, reference } of entry.evidence) {
+      const event = /^(?:before|after)-(insert|update|delete|undelete)$/.exec(role ?? '')?.[1]
+      if (!event) continue
+      const key = reference.toLowerCase() + ':' + event
+      const ids = byEvent.get(key) ?? new Set<number>()
+      ids.add(index)
+      byEvent.set(key, ids)
+    }
+  }
+  return (entry: Entry) => {
+    const result = new Map<string, NonNullable<MetadataItem['activation']>>()
+    for (const { role, reference, path, line } of entry.evidence) {
+      if (!role?.startsWith('dml-')) continue
+      const operation = role.slice(4)
+      const events = operation === 'upsert' ? ['insert', 'update'] : operation === 'merge' ? ['update', 'delete'] : [operation]
+      for (const event of events) {
+        for (const index of byEvent.get(reference.toLowerCase() + ':' + event) ?? []) {
+          if (!result.has(String(index))) result.set(String(index), { operation, object: reference, path, line })
+        }
+      }
+    }
+    return result
+  }
+}
+
 type Impact = Extract<MetadataRequest, { name: string }>
 export function impact(entries: Entry[], request: Impact): Matches {
   const names = aliases(entries)
   const root = String(entries.indexOf(target(entries, request)))
   const edges = new Map<string, string[]>()
   const ambiguous = new Set<string>()
+  const dispatch = activations(entries)
+  const events = new Map<string, NonNullable<MetadataItem['activation']>>()
   for (const [i, entry] of entries.entries()) {
     const targets = links(entry, names)
     for (const [id, link] of targets) if (link.ambiguous) ambiguous.add(i + ':' + id)
-    edges.set(String(i), [...targets.keys()])
+    const ids = [...targets.keys()]
+    for (const [id, event] of dispatch(entry)) {
+      if (targets.has(id) || id === String(i)) continue
+      ids.push(id)
+      events.set(i + ':' + id, event)
+    }
+    edges.set(String(i), ids)
   }
   const { depth = 1, limit = 10 } = request
   const hits = dependentKeys(root, edges, depth)
   const seen = new Map([[root, false]])
   const items = hits.slice(0, limit).map(id => {
     const via = edges.get(id)!.find(parent => seen.has(parent))!
-    const uncertain = seen.get(via) || ambiguous.has(id + ':' + via)
+    const activation = events.get(id + ':' + via)
+    const uncertain = !!activation || seen.get(via) || ambiguous.has(id + ':' + via)
     seen.set(id, uncertain)
-    return { ...entries[Number(id)]!.item, via: entries[Number(via)]!.item.name, ambiguous: uncertain }
+    return { ...entries[Number(id)]!.item, via: entries[Number(via)]!.item.name, ambiguous: uncertain, ...activation && { activation } }
   })
   return { scope: 'static-references', target: entries[Number(root)]!.item, items, truncated: hits.length > limit }
 }

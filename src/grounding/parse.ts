@@ -18,6 +18,7 @@ export type Component = {
   references: string[]
   evidence?: Evidence[]
   incomplete?: boolean
+  inactive?: boolean
   lookup?: { parent: string; child?: string }
 }
 
@@ -94,7 +95,8 @@ function component(type: string, name: string, root: Element): Component {
   const child = parent && value(root, 'relationshipName')
   const lookup = parent && /^\w+$/.test(parent) && root.getElementsByTagName('referenceTo').length === 1
     ? { parent, ...child && /^\w+$/.test(child) && { child } } : undefined
-  return { type, name, ...refs.result(name, type), ...label && { label }, ...description && { description },
+  const inactive = type === 'ApexTrigger' && value(root, 'status') === 'Inactive'
+  return { type, name, ...refs.result(name, type), ...inactive && { inactive }, ...label && { label }, ...description && { description },
     ...help && { help }, ...dataType && { dataType }, ...lookup && { lookup } }
 }
 

@@ -39,8 +39,12 @@ export function apexTree(source: string, trigger: boolean, refs: References): bo
   walk(node => bindings.bind(node))
   walk(node => {
     refs.test = bindings.test(node)
-    if (node instanceof a.TriggerUnitContext) refs.add(bindings.trigger, 'schema', node.id(1).start.line, 'CustomObject')
-    else if (node instanceof a.TypeRefContext) typeReference(node, refs, bindings)
+    if (node instanceof a.TriggerUnitContext) {
+      for (const event of node.triggerCase_list()) {
+        const role = event.getText().toLowerCase().replace(/^(before|after)/, '$1-')
+        refs.add(bindings.trigger, 'schema', event.start.line, 'CustomObject', role)
+      }
+    } else if (node instanceof a.TypeRefContext) typeReference(node, refs, bindings)
     else if (node instanceof a.FieldNameContext) soql(node, a, refs)
     else expression(node, bindings, refs)
   })
